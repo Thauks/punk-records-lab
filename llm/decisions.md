@@ -29,3 +29,7 @@ See [decision 001](../docs/decisions/001.md) and the [format overview](../docs/a
 
 - Show private source labels for local disambiguation. Decline duplicate
   labels, keep exact output inspectable and recheck approval after review.
+
+- Plain save stays private. The optional second local decision grants
+  eligibility only for the saved value and current destination. A new
+  release still requires review. See the two-session MCP exercise.

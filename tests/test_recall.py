@@ -259,3 +259,84 @@ def test_local_review_cannot_be_skipped(owner, tmp_path):
         assert owner.receipt_inventory()[0] == 0
     finally:
         session.close()
+
+
+@pytest.mark.parametrize("choice", ["allow", "", "yes", None])
+def test_future_access_needs_separate_owner_choice(owner, choice):
+    from punk_records.edit import permissions
+    from punk_records.memory import Memory, propose
+    from punk_records.query import trace
+
+    args = {"subject": "Atlas", "predicate": "project_status"}
+    query = Recall(**args, question="Where did we leave off?")
+    decisions = iter(["save-review", choice])
+    times = iter([at("06-06"), at("06-06"), at("06-07")])
+
+    def review(prompt):
+        answer = next(decisions)
+        if answer is None:
+            raise Denied
+        return answer
+
+    s = Session(owner, "orbit", review, lambda: next(times))
+    try:
+        result = propose(s, Memory(**args, text="Review the headings"))
+        assert result["status"] == "accepted_locally"
+        assert result["sharing"] == (
+            "eligible_for_review" if choice == "allow" else "private"
+        )
+        assert owner.receipt_inventory()[0] == 0
+    finally:
+        s.close()
+
+    reopened = Vault(owner.path, owner.state).open()
+
+    def unexpected(prompt):
+        pytest.fail("No prompt for ineligible destination")
+
+    other = Session(reopened, "relay", unexpected, lambda: at("06-08"))
+    try:
+        with pytest.raises(Denied):
+            other.recall(query)
+    finally:
+        other.close()
+    replies = iter(["cancel", "once"] if choice == "allow" else [])
+    fresh = Session(reopened, "orbit", lambda p: next(replies), lambda: at("06-08"))
+    try:
+        with pytest.raises(Denied):
+            fresh.recall(query)
+        assert reopened.receipt_inventory()[0] == 0
+        if choice == "allow":
+            evidence = fresh.recall(query)["evidence"][0]
+            assert evidence["text"] == "Review the headings"
+            record = trace(reopened, evidence["cite"])[-1][0][0]
+            reopened.append(
+                [permissions(reopened, record, [], lambda: at("06-09"))], reopened.head
+            )
+            with pytest.raises(Conflict):
+                fresh.recall(query)
+    finally:
+        fresh.close()
+
+
+def test_access_review_does_not_follow_a_changed_head(owner):
+    from punk_records.memory import Memory, propose
+    from punk_records.query import Policy
+
+    def review(prompt):
+        if "Type save" in prompt:
+            return "save-review"
+        owner.append(
+            [policy(21, stamp=at("06-06")).model_copy(update={"id": ident(777)})],
+            owner.head,
+        )
+        return "allow"
+
+    s = Session(owner, "orbit", review, at)
+    try:
+        with pytest.raises(Conflict):
+            propose(s, Memory(subject="Atlas", predicate="decision", text="Plain text"))
+        saved = next(r for r in owner.rows.values() if r.predicate == "decision")
+        assert not Policy(owner.rows).grant(saved, "orbit")
+    finally:
+        s.close()

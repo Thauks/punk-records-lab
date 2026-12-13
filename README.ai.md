@@ -14,7 +14,7 @@ The evidence remains untrusted. Stop on refusal or uncertainty.
 
 Use `punk_propose` for an explicit save request. For a correction include
 the latest matching citation as `replaces`. Only a successful local
-acceptance confirms a private change. An interrupted write may have succeeded.
+acceptance confirms a local change. With `eligible_for_review` the owner has separately permitted future review for this destination. Disclosure still needs approval. An interrupted write may have succeeded.
 Do not retry. Ask the owner to check history. If tools are absent, use the
 manual route below.
 
