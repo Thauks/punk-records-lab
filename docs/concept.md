@@ -69,3 +69,10 @@ For example, a local calculation may release a spending ratio while withholding 
 - [LongMemEval](https://arxiv.org/abs/2410.10813) and [Lost in the Middle](https://arxiv.org/abs/2307.03172) motivate testing corrections, abstention and recall under a fixed budget.
 - [age format](https://age-encryption.org/v1), [Git signature verification](https://git-scm.com/docs/git-verify-commit), [SQLite FTS5](https://www.sqlite.org/fts5.html) and [in-memory SQLite](https://www.sqlite.org/inmemorydb.html) define implementation primitives.
 - [Obsidian properties](https://help.obsidian.md/properties) and [file recovery](https://help.obsidian.md/plugins/file-recovery) explain the local editing and snapshot behavior.
+
+## Implementation status
+
+The synthetic preview implements the calendar round trip with an isolated bare
+vault. The repositories in the ownership table illustrate roles only. Any
+owner can use independent local paths and standard Git. See [architecture](architecture.md)
+for actual behavior and [evaluation](test.md#measured-results) for limitations.
