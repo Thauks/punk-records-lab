@@ -95,3 +95,23 @@ def test_inbox(view):
 @pytest.mark.recovery
 def test_demo():
     demo()
+
+
+def test_correct_interval(view, monkeypatch):
+    from punk_records import cli
+    from punk_records.model import resolve
+
+    v = view.v
+    parent = fact(80, "Tuesday", predicate="temporary", valid_until=at("06-10"))
+    v.append([parent], v.head)
+    p = correction(v, parent.id, "Friday", at("06-01"), "typo")
+    assert p.valid_until == at("06-10")
+    monkeypatch.setattr(cli, "ask", lambda _: "open")
+    assert cli.review_interval(p).valid_until is None
+    with pytest.raises(ValueError):
+        correction(v, parent.id, "Friday", at("06-10"), "invalid")
+    p.accept(v, at)
+    key = parent.subject, parent.predicate
+    assert resolve(v.rows, at("06-09"), at())[key][0].value == "Friday"
+    assert resolve(v.rows, at("06-09"), at("06-02"))[key][0].value == "Tuesday"
+    assert key not in resolve(v.rows, at("06-10"), at())

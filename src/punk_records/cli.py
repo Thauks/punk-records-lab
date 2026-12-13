@@ -8,6 +8,7 @@ import select
 import signal
 import sys
 import warnings
+from dataclasses import replace
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -86,6 +87,16 @@ def query(v: Vault, idx: Index, release: bool) -> None:
     sys.stdout.flush()
 
 
+def review_interval(p: Proposal) -> Proposal:
+    if p.valid_until:
+        show("Exclusive end UTC", p.valid_until)
+        end = ask("Blank keeps end, open removes it, or enter a replacement UTC")
+        if end:
+            p = replace(p, valid_until=None if end == "open" else end)
+    show("Proposed", ascii(p))
+    return p
+
+
 def edit(v: Vault, action: str) -> None:
     if action == "policy":
         i = ask("Record UUID")
@@ -114,7 +125,7 @@ def edit(v: Vault, action: str) -> None:
         if action == "add"
         else correction(v, i, value, effective, evidence)
     )
-    show("Proposed", ascii(p))
+    p = review_interval(p)
     confirm("Accept locally with no disclosure grants")
     show("Record", p.accept(v))
 
@@ -137,7 +148,7 @@ def notes(v: Vault, mode: str) -> None:
         p = w.proposal(a, ask("Effective UTC"))
         if p.parent:
             show("Original", ascii(v.rows[p.parent].value))
-        show("Proposed", ascii(p))
+        p = review_interval(p)
         confirm("Accept local-only revision and restore original history note")
         show("Accepted locally", w.accept(a, p, now))
         return
