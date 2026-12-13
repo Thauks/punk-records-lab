@@ -14,7 +14,7 @@ def at(day: str = "06-05", hour: str = "12:00") -> str:
 def policy(i: int, *destinations: str, stamp: str = at("05-01", "07:00")) -> Record:
     return Record(
         id=ident(i),
-        subject=ident(90),
+        subject=ident(i),
         predicate="schedule",
         kind="policy",
         recorded_at=stamp,
