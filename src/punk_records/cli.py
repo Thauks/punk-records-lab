@@ -224,7 +224,7 @@ def execute(args) -> None:
         return
     try:
         v = Vault(path, state, read_only=args.read_only).open()
-    except FileNotFoundError:
+    except (FileNotFoundError, Denied):
         raise
     except Exception as exc:
         raise Integrity from exc
