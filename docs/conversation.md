@@ -79,6 +79,14 @@ unchanged history and time eligibility. A changed question, even a paraphrase,
 needs fresh review. Each answer includes one citation. No proof of the
 recipient's identity is inferred. You can decline a wrong match at any time.
 
+The skill requests one fact at a time. For short answers it asks for
+`max_bytes=256`. The bridge accepts 1–1024 bytes, default 1024, measured
+on the compact JSON evidence packet including the citation. Scope and MCP
+framing are extra. If the packet cannot fit, nothing is released. The bridge
+never clips evidence. Changing the budget breaks repeat eligibility.
+Hosts should pass only one representation to the model. The compact text
+fallback duplicates the structured result for clients that require text.
+
 ### Remember this for next time
 
 Say “Remember that Atlas needs a heading review.” In the private terminal
@@ -112,7 +120,11 @@ history to verify the source and the manual workflow if needed. Type `details`
 at review to inspect the complete outgoing scope and cited evidence before
 deciding. Do not approve a label you cannot match to the source.
 
-At 50 or more eligible matches for a field, the bridge withholds the answer
+Use the same subject and field as when saving. For example, ask about
+`database_choice` for Atlas. A few complete questions like “Which DB did we
+pick?” can supply the field implicitly. Unknown phrases need an explicit field.
+The owner still verifies the source, especially for older unlabelled facts.
+At 50 or more remaining matches for the field, the bridge withholds the answer
 because the list may be incomplete. Only the owner sees the explanation.
 Use `records history` privately to identify the record, then use
 `records context` with `#` followed by its record UUID and follow the

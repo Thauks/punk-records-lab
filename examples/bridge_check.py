@@ -13,6 +13,7 @@ from mcp.client.stdio import stdio_client
 
 from punk_records.bridge import UNAVAILABLE, serve
 from punk_records.fixture import at, sample
+from punk_records.query import encode
 from punk_records.vault import Vault
 
 
@@ -28,6 +29,8 @@ async def exercise(endpoint: Path, *, resume: bool = False) -> None:
             reply = await client.call_tool(name, args)
             assert "Mira" not in str(reply) and "Confidential" not in str(reply)
             assert not reply.isError
+            assert len(reply.content) == 1
+            assert reply.content[0].text == encode(reply.structuredContent).decode()
             return reply.structuredContent
 
         atlas = {"subject": "Atlas", "predicate": "project_status"}
@@ -47,7 +50,12 @@ async def exercise(endpoint: Path, *, resume: bool = False) -> None:
             == UNAVAILABLE
         )
         past = await call(
-            "punk_recall", **question, effective=at("06-02"), known=at("06-02")
+            "punk_recall",
+            subject="Blue",
+            question="Which day is our weekly sync?",
+            max_bytes=256,
+            effective=at("06-02"),
+            known=at("06-02"),
         )
         assert past["evidence"][0]["text"] == "Tuesday"
         first = await call("punk_recall", **question)

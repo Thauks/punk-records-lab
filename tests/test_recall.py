@@ -405,3 +405,79 @@ def test_choices_are_not_derived_from_assistant_text(owner):
         assert owner.head == before
     finally:
         session.close()
+
+
+def test_scoped_ranking(owner):
+    from punk_records.memory import Memory, propose
+
+    decisions = iter(["save-review", "allow"] * 3)
+    s = Session(owner, "orbit", lambda _: next(decisions))
+    try:
+        for label, text in (
+            ("Atlas", "Ship Monday"),
+            ("Atlas", "Database: SQLite"),
+            ("Beta", "Database: Postgres"),
+        ):
+            propose(s, Memory(subject=label, predicate="decision", text=text))
+        prompts = []
+
+        def pick(prompt):
+            prompts.append(prompt)
+            return "1" if len(prompts) == 1 else "once"
+
+        s.review = pick
+        answer = s.recall(
+            Recall(subject="ATLAS", predicate="decision", question="Which DB?")
+        )
+        assert answer["evidence"][0]["text"] == "Database: SQLite"
+        assert "Postgres" not in prompts[0] and "Beta" not in prompts[0]
+        assert "Ship Monday" in prompts[0] and "Ship Monday" not in str(answer)
+        with pytest.raises(Denied):
+            s.recall(
+                Recall(
+                    subject="Atlas Europe", predicate="decision", question="Which DB?"
+                )
+            )
+        assert len(prompts) == 2
+    finally:
+        s.close()
+
+
+def test_field_inference_requires_whole_question(owner):
+    s = Session(owner, "assistant-demo", lambda _: "once", at)
+    try:
+        q = "Which day is our weekly sync?"
+        result = s.recall(Recall(subject="Blue", question=q))
+        assert result["evidence"][0]["text"] == "Thursday"
+        with pytest.raises(Denied):
+            s.recall(Recall(subject="Blue", predicate="reason", question=q))
+        with pytest.raises(ValueError):
+            Recall(subject="Blue", question="Which day is our weekly sync in Paris?")
+    finally:
+        s.close()
+
+
+def test_evidence_budget(owner):
+    from punk_records.query import encode
+
+    prompts = []
+    session = Session(
+        owner, "assistant-demo", lambda p: prompts.append(p) or "repeat", at
+    )
+    try:
+        for invalid in (0, 1025, True, "256"):
+            with pytest.raises(ValueError):
+                request(max_bytes=invalid)
+        exact = len(encode({"evidence": [{"text": "Thursday", "cite": "x" * 36}]}))
+        small = request(max_bytes=exact)
+        answer = session.recall(small)
+        assert session.recall(small) == answer
+        assert len(encode({"evidence": answer["evidence"]})) == exact
+        assert len(prompts) == 1
+        with pytest.raises(Denied):
+            session.recall(request(max_bytes=exact - 1))
+        assert len(prompts) == 1
+        assert session.recall(request())["evidence"][0]["text"] == "Thursday"
+        assert len(prompts) == 2
+    finally:
+        session.close()

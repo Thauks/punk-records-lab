@@ -8,7 +8,7 @@ from typing import Annotated
 from pydantic import Field, model_validator
 
 from .model import Name, Strict, Time, check, loads, now, screen
-from .query import Index, Packet, approve, encode
+from .query import Index, Packet, approve, encode, known_field
 from .vault import Denied, Vault
 
 ANSWER_BYTES = 1024
@@ -41,7 +41,8 @@ def preview(text: str) -> str:
 class Recall(Strict):
     subject: Label
     question: Label
-    predicate: Name
+    predicate: Name | None = None
+    max_bytes: Annotated[int, Field(ge=1, le=ANSWER_BYTES)] = ANSWER_BYTES
     effective: Time | None = None
     known: Time | None = None
 
@@ -51,6 +52,7 @@ class Recall(Strict):
         check(self.subject.isprintable() and self.question.isprintable())
         screen(self.subject)
         screen(self.question)
+        check(self.predicate or known_field(self.question))
         check((self.effective is None) == (self.known is None))
         return self
 
@@ -91,7 +93,11 @@ class Session:
             check(self.timer() < last.deadline)
             record = last.packet.refs[0][1]
             self.index.revalidate(
-                self.vault, last.packet, "#" + record, ANSWER_BYTES, self.destination
+                self.vault,
+                last.packet,
+                "#" + record,
+                last.request.max_bytes,
+                self.destination,
             )
         return last
 
@@ -116,14 +122,15 @@ class Session:
         v.require_review()
         v.guard(idx.head)
         idx.select(self.destination, request.effective, request.known)
-        choices = idx.by_predicate(request.predicate)
+        field = request.predicate or known_field(request.question)
+        choices = idx.ranked(request.subject, field, request.question)
         if len(choices) >= idx.PICK_LIMIT:
             raise PickerFull
         if not choices:
             raise Denied
         header = (
             f"Request from {self.destination!a} for {request.subject!a}\n"
-            f"{request.question!a} · field {request.predicate}"
+            f"{request.question!a} · field {field}"
         )
         sources = [preview(v.rows[v.rows[i].source_id].value) for i, _ in choices]
         labels = [
@@ -146,7 +153,7 @@ class Session:
                 raise Denied
         record = choices[choice - 1][0]
         q = "#" + record
-        packet = idx.packet(q, ANSWER_BYTES)
+        packet = idx.packet(q, request.max_bytes)
         if not packet:
             raise Denied
         result = self.response(request, packet)
@@ -173,7 +180,7 @@ class Session:
             idx,
             packet,
             q,
-            ANSWER_BYTES,
+            request.max_bytes,
             request.effective,
             request.known,
             self.destination,
