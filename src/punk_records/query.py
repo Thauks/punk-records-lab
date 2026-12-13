@@ -231,6 +231,7 @@ def approve(
     k: str | None,
     destination: str,
 ) -> bytes:
+    v.require_writer()
     with v.locked():
         v.guard(preview.head)
         check(preview.destination == destination and destination != "obsidian")

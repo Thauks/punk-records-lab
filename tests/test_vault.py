@@ -163,3 +163,36 @@ def test_substituted_header(vault):
     with pytest.raises(ValueError):
         v.read(bad)
     assert v.head == v.current()
+
+
+@pytest.mark.privacy
+def test_signer_free_profile(vault, tmp_path):
+    from punk_records.fixture import at
+    from punk_records.query import Index, approve
+    from punk_records.vault import Denied
+
+    profile = tmp_path / "reader"
+    profile.mkdir(mode=0o700)
+    for name in ("identity", "anchor", "allowed"):
+        shutil.copy2(vault.state / name, profile / name)
+    v = Vault(vault.path, profile).open()
+    assert v.read_only and not v.sign.exists()
+    idx = Index(v.rows, v.head, v.revisions, at)
+    idx.select("assistant-demo")
+    assert idx.search("meeting day")[0][1] == "Thursday"
+    with pytest.raises(Denied):
+        v.append([fact(99, "local")], v.head)
+    with pytest.raises(Denied):
+        approve(
+            v,
+            idx,
+            idx.packet("Thursday"),
+            "Thursday",
+            512,
+            None,
+            None,
+            "assistant-demo",
+        )
+    with pytest.raises(Denied):
+        Vault(vault.path, vault.state, read_only=True).open().push("unused")
+    assert v.current() == vault.head
