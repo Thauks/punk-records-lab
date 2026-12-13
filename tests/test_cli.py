@@ -27,10 +27,46 @@ def test_owner(tmp_path, monkeypatch, capsys):
     i = next(r.id for r in v.rows.values() if r.kind == "fact")
     assert not invoke("context", "agent", "", "", "Tuesday", "").out
     invoke("policy", i, "agent obsidian", "yes")
-    pkt = json.loads(invoke("context", "agent", "", "", "Tuesday", "", "yes").out)
+    pkt = json.loads(
+        invoke("context", "agent", "", "", "Tuesday", "", "Weekly planning", "yes").out
+    )
     assert pkt["evidence"][0]["text"] == "Tuesday"
     assert "Synthetic source" in invoke("trace", pkt["evidence"][0]["cite"]).err
     invoke("correct", i, "Friday", now(), "Reviewed", "yes")
     assert not invoke("context", "agent", "", "", "Tuesday", "").out
     invoke("rotate", str(tmp_path / "new"), str(tmp_path / "newstate"), "yes")
     assert Vault(tmp_path / "new", tmp_path / "newstate").open().rows == v.open().rows
+
+
+@pytest.mark.privacy
+def test_handoff_distinguishes_delivery(tmp_path, monkeypatch, capsys):
+    from punk_records.edit import Proposal, permissions
+    from punk_records.model import uid
+    from punk_records.query import Index
+    from punk_records.vault import digest
+
+    v = Vault.create(tmp_path / "data", tmp_path / "keys")
+    i = Proposal(
+        v.head, uid(), "meeting_day", "fact", "Friday", now(), "Calendar"
+    ).accept(v)
+    v.append([permissions(v, i, ["alpha", "beta"])], v.head)
+
+    def handoff(dest):
+        inputs = iter([dest, "", "", "Friday", "", "Calendar planning", "yes"])
+        monkeypatch.setattr(cli, "ask", lambda _: next(inputs))
+        idx = Index(v.rows, v.head, v.revisions)
+        cli.query(v, idx, True)
+        idx.close()
+        return capsys.readouterr()
+
+    a, b = handoff("alpha"), handoff("beta")
+    for name, capture in [("alpha", a), ("beta", b)]:
+        assert name in capture.err and "Calendar planning" in capture.err
+        assert (
+            "No delivery performed" in capture.err
+            and digest(capture.out.encode()) in capture.err
+        )
+        assert "Calendar planning" not in capture.out and name not in capture.out
+    assert a.out != b.out
+    v.append([permissions(v, i, ["beta"])], v.head)
+    assert not handoff("alpha").out
