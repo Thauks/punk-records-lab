@@ -62,8 +62,8 @@ def propose(session: Session, request: Memory) -> dict[str, str]:
     decision = session.review(
         f"Untrusted suggestion from {session.destination!a}. {description}\n"
         f"Subject {request.subject!a} · {request.predicate} · {request.text!a}\n"
-        f"Effective {effective}. Type save to keep private or save-review to save "
-        "and separately review future access, otherwise cancel"
+        f"Effective {effective}. Type save for private, save-review for a "
+        "separate access decision, or Enter to cancel"
     )
     if decision not in ("save", "save-review"):
         raise Denied

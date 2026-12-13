@@ -16,8 +16,8 @@ python3 -m venv .venv-bridge
 .venv-bridge/bin/python examples/bridge_check.py
 ```
 
-The check creates a disposable vault and connects an MCP client to the real
-adapter. It scripts owner decisions on that fixture only. Expect two release
+The check creates a disposable vault, verifies the packaged skill and uses
+the generated settings to connect an MCP client to the real adapter. It scripts owner decisions on that fixture only. Expect two release
 reviews, one repeat, one cancellation and one private correction, then a separate access decision and a fresh session resuming Atlas. No external
 model is involved. Core installs still work without the SDK.
 
@@ -28,40 +28,40 @@ credentials and arbitrary tools. Read the [trust requirements](../SECURITY.md#op
 If you cannot provide that isolation, use the [manual route](owner-guide.md#manual-handoff).
 Never connect an unrestricted coding agent to the owner account.
 
-1. In the private owner terminal, follow the [synthetic calendar](owner-guide.md#try-a-vault)
-   through step 3. Use a source like “Blue calendar” so you can recognize it.
-   Keep the owner CLI available in its original virtual environment.
-2. In the schedule-lab directory run `mkdir -m 700 link`, then `pwd -P`.
-   Use that absolute directory plus `/link/records.sock` below. Keep the path
-   short for Unix socket limits. Use separate directories for separate clients.
-3. Configure your trusted local host's stdio server with the absolute command
-   and one argument. Replace both example paths. Only the adapter needs the
-   endpoint. Never give it vault paths, credentials or terminal access.
+1. Follow [guided setup](owner-guide.md#guided-setup). From the parent of
+   `punk-lab`, run the adapter installed above using its absolute path.
 
-```json
-{
-  "mcpServers": {
-    "punk-records": {
-      "command": "/absolute/path/to/.venv-bridge/bin/punk-records-bridge",
-      "args": ["/absolute/path/to/schedule-lab/link/records.sock"]
-    }
-  }
-}
+```sh
+/absolute/path/to/.venv-bridge/bin/punk-records-bridge --prepare punk-lab/link
 ```
 
-4. Load the [skill](../skills/punk-records/SKILL.md) in the host's skill
-   settings or use its instructions as trusted host guidance. Configure the
-   recipient name as `assistant-demo` for this example. Keep exactly one
-   recipient and conversation per session. Skill discovery and settings
-   formats vary by host.
+2. Review `punk-lab/link/mcp.json`. Merge just the `punk-records` server
+   entry into your host's MCP settings. It contains the adapter executable
+   and one socket path. For hosts with a form, copy those two values.
+3. Import only `punk-lab/link/punk-records` in the host's skill settings,
+   or load its `SKILL.md` as trusted instructions. Set the recipient name to
+   `assistant-demo` for this exercise. Keep the parent directory private.
+   Never grant the host access to the lab, keys or terminal.
+
+Preparation creates a new directory and leaves existing host settings alone.
+Use a short physical path outside Git. For another client use a different
+new folder and pass its `records.sock` explicitly to `assist`. Refresh the
+skill and settings after upgrades. Keep one client per session.
 
 ## Start a session
 
-From the private schedule-lab directory, with the core CLI activated, run
+In the private owner terminal with the core environment active, run from
+the same parent directory
 
 ```sh
-punk-records --vault data.git --owner owner assist link/records.sock
+punk-records --lab punk-lab assist
 ```
+
+The default endpoint is `punk-lab/link/records.sock`. Existing explicit
+paths still work. Supply `--keys DIR` before `assist` for external custody.
+For an empty lab, start with [a new decision](#remember-this-for-next-time).
+For the calendar example, first follow [the walkthrough](owner-guide.md#try-a-vault)
+through step 3 with the guided setup shortcut and a source like “Blue calendar”.
 
 Enter `assistant-demo` privately. Ask your question within two minutes.
 

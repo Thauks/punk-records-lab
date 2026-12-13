@@ -76,7 +76,10 @@ For a different folder or externally supplied keys, see the
 
 ## Ask in conversation
 
-With the optional [MCP bridge and skill](docs/conversation.md), ask “When
+The optional [bridge setup](docs/conversation.md#connect-a-trusted-host-once)
+generates the host settings and skill for you to review and import. Start
+each session with `punk-records --lab punk-lab assist`. With the calendar
+example, ask “When
 does Blue meet?” The owner reviews the source and answer in a private
 terminal. The bridge sends the approved scope and cited value together.
 You can allow one release or reuse the same answer for an identical request
