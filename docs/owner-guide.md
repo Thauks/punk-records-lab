@@ -137,12 +137,19 @@ the local inventory. A match cannot prove a separate copy exists or rule out
 later releases elsewhere. On restore, trace a known recent citation and compare
 the checkpoint with your independent log before relying on coverage.
 
+### Inspect without a signing key
+
+Follow the [reader setup](../SECURITY.md#signer-free-inspection) on an isolated
+account. Run `punk-records --read-only --vault data.git --owner reader verify`.
+A profile containing `sign` is denied. Select a separate reader directory and
+leave the writer profile intact. Readers cannot fetch or reconcile.
+
 ### Reconcile restored permissions
 
 Restoring verifies history through a checkpoint. It cannot discover an unseen
 later revocation. New restores and older vaults without a local review marker
-start in local inspection mode. Verify, history, search, trace and fetch remain
-available. Export, push and rotation wait for a local reconciliation decision.
+start in local inspection mode. With a writer profile, verify, history,
+search, trace and fetch remain available. Export, push and rotation wait for a local reconciliation decision.
 
 Use `punk-records --vault recovered.git --owner recovered-owner reconcile`.
 Supply the latest full head from independent custody. Do not use the restored

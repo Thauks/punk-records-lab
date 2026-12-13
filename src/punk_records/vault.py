@@ -150,7 +150,9 @@ class Vault:
         separate(self.path, self.state)
         self.identity = private(self.state / "identity")
         self.sign = safe(self.state / "sign")
-        self.read_only = read_only or not self.sign.exists()
+        self.read_only = not self.sign.exists()
+        if read_only and not self.read_only:
+            raise Denied
         if not self.read_only:
             private(self.sign)
         self.allowed = private(self.state / "allowed")

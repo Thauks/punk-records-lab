@@ -50,8 +50,14 @@ private directory (0700) with matching protected copies (0600) of only
 Use an engine-created local vault at precisely that independently confirmed
 checkpoint. Run `punk-records --read-only --vault data.git --owner reader verify`.
 Replace verify with search, session or history. A lock file may be created.
-Trace also requires matching encrypted receipts. Missing signing custody
+Trace also requires matching encrypted receipts. A missing `sign` file
 automatically selects inspection mode. Keep the complete writer backup offline.
+
+Explicit `--read-only` refuses a profile containing `sign` (exit 3). If denied,
+check the selected owner directory and provision a separate reader. Preserve
+the writer's signing key. This check covers only the expected filename at
+startup. It cannot detect renamed copies, other accessible profiles or keys
+held elsewhere on the device.
 
 | Capability | Required local material |
 | --- | --- |
