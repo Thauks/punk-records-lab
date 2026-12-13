@@ -1,5 +1,7 @@
 # Unreleased
 
+- Distinguish similar choices in private recall and explain the 50-match limit locally.
+- Show the latest local grants alongside each fact in owner history.
 - Preserve bounded corrections and require contemporaneous source evidence.
 - Find approved values by predicate, disambiguate equal text and page through long results.
 - Review Inbox drafts individually and compare edits against relevant history.
