@@ -7,7 +7,7 @@ from pydantic import Field, model_validator
 from .edit import Proposal, correction, permissions
 from .model import ID, Name, Strict, Time, check, resolve, screen, uid
 from .query import Index
-from .recall import Label, Session
+from .recall import Label, Prompt, Session
 from .vault import Denied
 
 
@@ -60,10 +60,14 @@ def propose(session: Session, request: Memory) -> dict[str, str]:
             imported=True,
         )
     decision = session.review(
-        f"Untrusted suggestion from {session.destination!a}. {description}\n"
-        f"Subject {request.subject!a} · {request.predicate} · {request.text!a}\n"
-        f"Effective {effective}. Type save for private, save-review for a "
-        "separate access decision, or Enter to cancel"
+        Prompt(
+            f"Untrusted suggestion from {session.destination!a}. {description}\n"
+            f"Subject {request.subject!a} · {request.predicate} · {request.text!a}\n"
+            f"Effective {effective}. Type save for private, save-review for a "
+            "separate access decision, or Enter to cancel",
+            "save",
+            "save-review",
+        )
     )
     if decision not in ("save", "save-review"):
         raise Denied
@@ -80,10 +84,13 @@ def propose(session: Session, request: Memory) -> dict[str, str]:
         base = v.head
         try:
             choice = session.review(
-                f"Saved privately. Allow {session.destination!a} to request this exact value "
-                f"until revoked, including historical requests?\n"
-                f"{request.subject!a} · {request.predicate} · {request.text!a}\n"
-                "Each new release still needs review. Type allow or leave blank to keep private"
+                Prompt(
+                    f"Saved privately. Allow {session.destination!a} to request this exact value "
+                    f"until revoked, including historical requests?\n"
+                    f"{request.subject!a} · {request.predicate} · {request.text!a}\n"
+                    "Each new release still needs review. Type allow or leave blank to keep private",
+                    "allow",
+                )
             )
         except Denied:
             # A timed-out grant prompt cannot undo a committed private save.
