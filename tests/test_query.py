@@ -272,3 +272,22 @@ def test_receipt_coverage(tmp_path):
     assert "match local" in other.coverage()
     (other.state / (alias + ".age")).unlink()
     assert "incomplete" in other.coverage()
+
+
+@pytest.mark.privacy
+def test_conversational_fallback_stays_in_view():
+    from punk_records.query import predicate_for
+
+    idx = index(sample())
+    try:
+        idx.select("assistant-demo", at("06-02"), at("06-02"))
+        assert idx.search("When do we meet?") == [(ident(1), "Tuesday")]
+        idx.select("assistant-demo", at("06-02"), at())
+        assert idx.search("Which weekday?") == [(ident(2), "Thursday")]
+        assert not idx.search("when do we meet in Paris?")
+        assert not idx.search("@which weekday")
+        assert predicate_for("Project status?") == "project_status"
+        idx.select("other")
+        assert not idx.search("which weekday")
+    finally:
+        idx.close()

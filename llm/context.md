@@ -25,3 +25,7 @@ leave the previous mapping intact.
 The owner reviews each alias against a local subject and field, then supplies
 a label and question. Those inputs stay local. An assistant needs explicit
 owner-approved scope separately and must abstain if that scope is missing.
+
+Literal search takes priority. A small exact phrase fallback maps common
+meeting questions to meeting_day inside the already projected view. Preserve
+qualifiers. The assistant can use an explicit predicate for other topics.
