@@ -7,7 +7,7 @@ Punk Records stores facts and notes in an encrypted Git vault you control. Ask a
 [Run the demo](#run-the-demo) · [Try your own vault](docs/owner-guide.md) · [README for AI](README.ai.md) · [Security](SECURITY.md)
 
 > **Development build · Synthetic preview**
-> Use fictional data for now. The engine has yet to undergo independent security review. The local owner directory contains unencrypted private keys.
+> Use fictional data for now. The engine has yet to undergo independent security review. The local owner directory contains unencrypted private keys. Keep the vault and owner files outside assistant workspaces and synced folders. See the [pilot results and remaining checks](docs/test.md#two-teams-one-answer--synthetic-pilot).
 
 ## What day do we meet?
 
