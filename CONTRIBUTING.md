@@ -63,7 +63,7 @@ evidence, tool fields and selected demo output. They never run shell snippets
 from Markdown. Read the prose and verify external references yourself.
 
 Ruff limits new runtime functions to complexity 10. Existing ceilings are
-33 for cli.execute and 11 for model.validate. Lower them when simplifying
+29 for cli.execute and 11 for model.validate. Lower them when simplifying
 those functions. Vulture checks its highest-confidence findings. Identical
 runtime function bodies of at least ten statements are flagged. Review
 shorter or near-duplicate code manually. Common private filenames are rejected
