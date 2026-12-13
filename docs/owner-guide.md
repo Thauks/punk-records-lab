@@ -102,3 +102,8 @@ A clean refresh can update the workspace checkpoint without rewriting notes.
 Each note retains its original revision. Unrelated commits allow review.
 If related history or permissions changed, keep the dirty file private and
 compare it with owner history and a fresh view before proposing a correction.
+
+Inbox review lists files independently and accepts one selection per pass.
+An unchanged rename is recognized when unambiguous. For ambiguous renames
+or legacy digest-only matches, compare owner history before moving previously
+accepted files outside Inbox. Keep private backups during reconciliation.
