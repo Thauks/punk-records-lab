@@ -17,6 +17,12 @@ class Proposal:
     evidence: str
     parent: str | None = None
     imported: bool = False
+    valid_until: str | None = None
+
+    def __post_init__(self):
+        start = instant(self.effective)
+        if self.valid_until is not None:
+            check(start < instant(self.valid_until))
 
     def accept(self, v: Vault, clock=now) -> str:
         stamp = clock()
@@ -36,6 +42,7 @@ class Proposal:
             predicate=self.predicate,
             value=self.value,
             valid_from=instant(self.effective),
+            valid_until=self.valid_until,
             recorded_at=stamp,
             source_id=source.id,
             supersedes=self.parent,
@@ -65,7 +72,16 @@ def correction(
     r = v.rows[i]
     check(r.source_id and r.status != "proposed")
     return Proposal(
-        v.head, r.subject, r.predicate, r.kind, value, effective, evidence, i, imported
+        v.head,
+        r.subject,
+        r.predicate,
+        r.kind,
+        value,
+        effective,
+        evidence,
+        i,
+        imported,
+        r.valid_until,
     )
 
 
