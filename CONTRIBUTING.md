@@ -11,6 +11,7 @@ ruff check .
 python -m pytest -q
 python -m pytest -q -m "privacy or recovery"
 punk-records demo
+python -m benchmarks.intent | diff -u docs/results/intent.txt -
 python -m benchmarks.run --seed 42 --sizes 100 1000 10000 100000
 ```
 
@@ -25,8 +26,9 @@ sockets. Git subprocesses use only local synthetic remotes in the suite.
 Run under OS network isolation for stronger assurance. Submit only synthetic
 evidence, with clear failure cases, migration implications and test results.
 
-Use `python -m benchmarks.intent` for question classes and
-`python -m benchmarks.depth` for equal content across transaction counts.
+Review intent differences before refreshing the snapshot. For equal content
+across transaction counts use `python -m benchmarks.depth`. For bridge changes
+also run the [two-session check](docs/conversation.md) in a separate environment.
 Branch from current develop as `fix/<issue>-<slug>` or `feat/<issue>-<slug>`.
 Send scoped PRs to develop with tests. Review the integrated develop-to-main PR
 after CI and document outstanding manual checks before a release.

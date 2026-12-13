@@ -30,6 +30,7 @@ jobs:
           ruff check .
           python -m pytest -q
           punk-records demo
+          python -m benchmarks.intent | diff -u docs/results/intent.txt -
           python -m benchmarks.run --seed 42 --sizes 100
       - name: Exercise optional local MCP bridge
         run: |
