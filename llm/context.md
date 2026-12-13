@@ -29,3 +29,7 @@ owner-approved scope separately and must abstain if that scope is missing.
 Literal search takes priority. A small exact phrase fallback maps common
 meeting questions to meeting_day inside the already projected view. Preserve
 qualifiers. The assistant can use an explicit predicate for other topics.
+
+Memory suggestions use memory.propose and the existing Proposal path.
+Only a trusted local review can accept. New claims remain private and
+corrections require the latest live literal citation.
