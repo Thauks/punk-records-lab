@@ -6,7 +6,7 @@ Punk Records stores facts and notes in an encrypted Git vault you control. Ask a
 
 [Run the demo](#run-the-demo) · [Try your own vault](docs/owner-guide.md) · [README for AI](README.ai.md) · [Security](SECURITY.md)
 
-> **v0.1.0 · Synthetic preview**
+> **Development build · Synthetic preview**
 > Use fictional data for now. The engine has yet to undergo independent security review. The local owner directory contains unencrypted private keys.
 
 ## What day do we meet?
@@ -35,7 +35,7 @@ You can trace that citation back to a source and signed revision on your machine
 Use macOS or Linux with Python 3.12+ including SQLite FTS5, Git 2.34+ with SSH signing, OpenSSH `ssh-keygen`, and [age and age-keygen v1.4.0](https://github.com/FiloSottile/age/releases/tag/v1.4.0) on your PATH. This preview checks the exact age version.
 
 ```sh
-git clone --branch v0.1.0 https://github.com/Thauks/punk-records-lab.git
+git clone https://github.com/Thauks/punk-records-lab.git
 cd punk-records-lab
 python3 -m venv .venv
 . .venv/bin/activate
@@ -62,6 +62,6 @@ Restore verified. All 19 records and three answers match.
 | See how it works | [Architecture](docs/architecture.md) and [measured results](docs/test.md#measured-results) |
 | Work on the engine | [Contributing](CONTRIBUTING.md) and [roadmap](docs/roadmap.md) |
 
-**Keep the owner directory separate.** The encrypted Git repository alone cannot recover your knowledge. Protect a matching copy of the owner directory separately, and keep any exported Markdown private.
+**Keep the owner directory separate.** The encrypted Git repository alone cannot recover your knowledge. [Reconcile permissions](docs/owner-guide.md#reconcile-restored-permissions) on a fresh restore. Protect a matching copy of the owner directory separately, and keep any exported Markdown private.
 
 [Release notes](CHANGELOG.md) · [Known risks](SECURITY.md) · No software license has been selected.

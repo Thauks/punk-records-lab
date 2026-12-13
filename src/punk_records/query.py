@@ -17,7 +17,7 @@ def encode(obj) -> bytes:
 
 
 class AmbiguousEvidence(Exception):
-    """Different facts have the same approved text."""
+    """The owner must narrow the approved evidence."""
 
 
 class Policy:
@@ -153,9 +153,15 @@ class Index:
         ).fetchall()
 
     def search(self, q: str) -> list[tuple[str, str]]:
-        return list(islice(self.candidates(q), 50))
+        return list(islice(self.candidates(q, require_unique=False), 50))
 
-    def candidates(self, q: str):
+    def predicate_hits(self, text: str, require_unique: bool):
+        hits = self.by_predicate(text)
+        if require_unique and len(hits) > 1:
+            raise AmbiguousEvidence
+        return hits
+
+    def candidates(self, q: str, *, require_unique: bool = True):
         """Stream one stable ranking in pages with bounded application work."""
         check(self.view and len(q) <= 512)
         if q.startswith("#"):
@@ -163,7 +169,7 @@ class Index:
                 "SELECT * FROM visible WHERE id=?", (q[1:],)
             ).fetchall()
         if q.startswith("@"):
-            return self.by_predicate(q[1:])
+            return self.predicate_hits(q[1:], require_unique)
         terms = re.findall(r"\w+", q)
         if not terms or len(terms) > 16:
             return []
@@ -175,7 +181,7 @@ class Index:
         )
         first = cursor.fetchmany(50)
         if not first:
-            return self.by_predicate(q)
+            return self.predicate_hits(q, require_unique)
         return self.pages(first, cursor)
 
     @staticmethod
