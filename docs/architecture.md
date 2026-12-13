@@ -47,15 +47,6 @@ and writes age-encrypted citation maps in the trusted owner directory. Receipt
 integrity depends on this directory. Back it up separately for durable aliases.
 A packet carries no recipient name. The owner controls delivery.
 
-## Views
-
-`obsidian.Workspace` tracks opaque note IDs, source rows, previous links and
-digests in an encrypted per-path baseline. Only the fixed quoted id property,
-body and generated link are accepted. Malformed markup and rich embeds fail
-closed. Only clean new history notes are written. The Inbox accepts plain drafts.
-After a correction, separate permission and export steps deliberately require
-the owner to review the new plaintext. No background synchronizer runs.
-
 Text previews keep the first 50 hits. Context scans stable pages of 50 up to
 250 ranked candidates and probes one more to detect exhaustion. A local hint
 reports incomplete work. Predicate selection stays capped at 50. SQLite may
@@ -69,3 +60,12 @@ The persisted schema requires explicit IDs, version and UTC timestamp syntax.
 Python creation defaults are applied before serialization. Actual calendar
 validity, temporal ordering, source references, grants and lineage are also
 checked by the reader. The independent schema test is a development dependency.
+
+## Views
+
+`obsidian.Workspace` tracks opaque note IDs, source rows, previous links and
+digests in an encrypted per-path baseline. Only the fixed quoted id property,
+body and generated link are accepted. Malformed markup and rich embeds fail
+closed. Only clean new history notes are written. The Inbox accepts plain drafts. Select one file per review. An encrypted baseline tracks distinct accepted drafts and per-note revisions.
+After a correction, separate permission and export steps deliberately require
+the owner to review the new plaintext. No background synchronizer runs.

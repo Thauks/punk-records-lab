@@ -2,7 +2,7 @@
 
 [Human README](README.md) · [Companion skill](skills/punk-records/SKILL.md) · [Contributor instructions](AGENTS.md)
 
-Punk Records v0.1.0 has two distinct workflows. If the owner asks about their knowledge, use the packet workflow below. If a maintainer asks you to change the public engine, use the [development workflow](#working-on-the-engine). Permission to edit code grants no access to anyone’s vault.
+Punk Records has two distinct workflows. If the owner asks about their knowledge, use the packet workflow below. If a maintainer asks you to change the public engine, use the [development workflow](#working-on-the-engine). Permission to edit code grants no access to anyone’s vault.
 
 ## Answer a question from an approved packet
 

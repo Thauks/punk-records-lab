@@ -24,3 +24,9 @@ Use private temporary directories outside the checkout. Tests disable Python
 sockets. Git subprocesses use only local synthetic remotes in the suite.
 Run under OS network isolation for stronger assurance. Submit only synthetic
 evidence, with clear failure cases, migration implications and test results.
+
+Use `python -m benchmarks.intent` for question classes and
+`python -m benchmarks.depth` for equal content across transaction counts.
+Branch from current develop as `fix/<issue>-<slug>` or `feat/<issue>-<slug>`.
+Send scoped PRs to develop with tests. Review the integrated develop-to-main PR
+after CI and document outstanding manual checks before a release.

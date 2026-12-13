@@ -1,16 +1,13 @@
-# Development checkpoint · 2026-12-13
+# Challenge integration
 
-Implemented the initial offline workflow through recovery, reviewed edits,
-rotation and local Git synchronization. The skill passed structural validation
-and a fresh-assistant boundary exercise. v0.1.0 is a synthetic preview. No license or real data.
+Issues 1–11 have regression coverage or reproducible diagnostics. Issues 12–14
+add signer-free inspection, owner handoff review and explicit restore reconciliation.
+Issue 15 ties them together in tests/test_journey.py. See docs/test.md for
+measurements and limitations. Run the full suite, demo, intent and depth
+benchmarks before changing the contract.
 
-43 pytest cases pass locally, including 23 privacy or recovery cases. Ruff
-passes. Clean install and two isolated demos completed. All four scales ran at
-19998b5. See [measurements and gate gaps](../docs/test.md#measured-results).
-The final demo traces both meeting-day citations again after restore.
-
-Next reproduce CI on Linux, run a disposable Obsidian GUI drill, then recover
-on a separate machine with a paired checkpoint. Review trusted-path assumptions,
-credential custody, rollback, concurrent changes and crash recovery before
-personal use. No implementation blocker for synthetic testing. Full release
-acceptance and licensing remain open.
+Still open for independent verification: a witnessed recovery on a second
+device (#12), two-person handoff review (#13), a disposable Obsidian GUI
+drill and a separate security assessment. Do not treat synthetic approval
+or local recovery as evidence of external delivery or current global policy.
+No release or licensing change is implied.
