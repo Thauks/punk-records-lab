@@ -77,6 +77,7 @@ class Index:
         self.db.executescript("""
         PRAGMA temp_store=MEMORY;
         CREATE TABLE records(id TEXT PRIMARY KEY,subject,predicate,recorded,source,policy,parent,revision);
+        CREATE INDEX by_predicate ON records(predicate,subject);
         CREATE INDEX history ON records(subject,predicate,recorded);
         CREATE INDEX lineage ON records(parent);
         CREATE TABLE visible(id TEXT PRIMARY KEY,body TEXT);
@@ -132,12 +133,23 @@ class Index:
         self.db.execute("INSERT INTO terms(rowid,body) SELECT rowid,body FROM visible")
         self.view = key
 
+    def by_predicate(self, text: str) -> list[tuple[str, str]]:
+        """Local picker over the current eligible view. Never export labels."""
+        check(self.view and len(text) <= 512)
+        key = "_".join(text.strip().lower().split())
+        return self.db.execute(
+            "SELECT v.id,v.body FROM records r JOIN visible v ON r.id=v.id WHERE r.predicate=? ORDER BY r.subject,v.id LIMIT 50",
+            (key,),
+        ).fetchall()
+
     def search(self, q: str) -> list[tuple[str, str]]:
         check(self.view and len(q) <= 512)
         if q.startswith("#"):
             return self.db.execute(
                 "SELECT * FROM visible WHERE id=?", (q[1:],)
             ).fetchall()
+        if q.startswith("@"):
+            return self.by_predicate(q[1:])
         terms = re.findall(r"\w+", q)
         if not terms or len(terms) > 16:
             return []
@@ -146,7 +158,7 @@ class Index:
             """SELECT v.id,v.body FROM terms JOIN visible v ON v.rowid=terms.rowid
         WHERE terms MATCH ? ORDER BY bm25(terms),v.id LIMIT 50""",
             (match,),
-        ).fetchall()
+        ).fetchall() or self.by_predicate(q)
 
     def packet(self, q: str, budget: int = 512, alias=None) -> Packet | None:
         check(0 < budget <= 65536)

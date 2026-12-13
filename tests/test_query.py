@@ -160,3 +160,19 @@ def test_memory_only(monkeypatch):
     for _ in range(50):
         idx.select("assistant-demo")
         assert idx.packet("Thursday")
+
+
+def test_predicate_lookup():
+    idx = index(sample())
+    idx.select("assistant-demo")
+    for q in ("meeting day", "meeting_day", "@meeting day"):
+        pkt = idx.packet(q)
+        assert pkt.refs[0][1] == ident(2)
+        assert (
+            b"Thursday" in pkt.data
+            and b"meeting" not in pkt.data
+            and ident(90).encode() not in pkt.data
+        )
+    assert not idx.search("@reason")
+    idx.select("unknown")
+    assert not idx.search("@meeting_day")
