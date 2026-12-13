@@ -196,3 +196,49 @@ def test_signer_free_profile(vault, tmp_path):
     with pytest.raises(Denied):
         Vault(vault.path, vault.state, read_only=True).open().push("unused")
     assert v.current() == vault.head
+
+
+@pytest.mark.recovery
+@pytest.mark.privacy
+def test_independent_policy_recovery(vault, tmp_path):
+    from punk_records.edit import reset_grants
+    from punk_records.fixture import at
+    from punk_records.obsidian import Workspace
+    from punk_records.query import Index, approve
+    from punk_records.vault import Denied
+
+    bundle = tmp_path / "copy"
+    vault.backup(bundle)
+
+    def restore(name):
+        keys = tmp_path / (name + "-keys")
+        shutil.copytree(vault.state, keys)
+        return Vault.restore(tmp_path / name, keys, str(bundle))
+
+    a = restore("a")
+    b = restore("b")
+    assert not a.open().reviewed and a.rows == vault.rows
+    idx = Index(a.rows, a.head, a.revisions, at)
+    idx.select("assistant-demo")
+    pkt = idx.packet("Thursday")
+    with pytest.raises(Denied):
+        approve(a, idx, pkt, "Thursday", 512, None, None, "assistant-demo")
+    with pytest.raises(Denied):
+        Workspace(a, tmp_path / "notes")
+    with pytest.raises(Denied):
+        a.push("unused")
+    trusted = vault.head
+    vault.append([fact(101, "later", predicate="item")], trusted)
+    with pytest.raises(Conflict):
+        b.reconcile(vault.head)
+    assert not b.reviewed
+    reset_grants(b)
+    assert b.open().reviewed
+    after = Index(b.rows, b.head, b.revisions, at)
+    after.select("assistant-demo")
+    assert not after.packet("Thursday")
+    # Recover the newest state, then compare with the independently held head.
+    a.fetch(str(vault.path))
+    assert not a.reviewed
+    a.reconcile(vault.head)
+    assert a.open().reviewed

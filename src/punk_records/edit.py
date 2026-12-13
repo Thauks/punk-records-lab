@@ -100,3 +100,20 @@ def permissions(v: Vault, i: str, destinations: list[str], clock=now) -> Record:
             for d in destinations
         ),
     )
+
+
+def reset_grants(v: Vault, clock=now) -> None:
+    """Explicit offline recovery. No previously granted value remains eligible."""
+    from .query import Policy
+
+    v.require_writer()
+    base = v.head
+    stamp = clock()
+    revocations = [
+        Record(kind="policy", subject=p.subject, predicate="release", recorded_at=stamp)
+        for p in Policy(v.rows).latest.values()
+        if p.grants
+    ]
+    if revocations:
+        base = v.append(revocations, base)
+    v.reconcile(base)

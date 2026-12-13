@@ -29,7 +29,7 @@ def render(alias: str, body: str, previous: str | None) -> bytes:
 
 class Workspace:
     def __init__(self, v: Vault, path: Path):
-        v.require_writer()
+        v.require_review()
         self.v = v
         self.root = safe(path)
         separate(self.root, v.path, v.state)
@@ -118,6 +118,7 @@ class Workspace:
 
     def export(self, plan: dict) -> None:
         with self.v.locked():
+            self.v.require_review()
             self.v.guard(self.v.head)
             found, _ = self.scan()
             if any(dirty for _, _, dirty in found.values()):
