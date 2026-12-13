@@ -1,0 +1,90 @@
+# Your first synthetic vault
+
+Start with the [installation guide](../README.md#run-the-demo) and read [Security](../SECURITY.md). Use disposable data only.
+
+## Try a vault
+
+Leave the engine checkout. Choose a **new, private, unsynced directory** outside
+any Git repository. The CLI hides prompt input, including confirmations. Paste
+one answer at a time. Use a trusted terminal, never a shared assistant shell.
+
+```sh
+mkdir -m 700 schedule-lab
+cd schedule-lab
+records() { punk-records --vault data.git --owner owner "$@"; }
+records init
+records add
+records history
+records policy
+records context
+```
+
+1. In `add`, leave subject blank for a new UUID. Enter `meeting_day`, `fact`,
+   `Tuesday`, `2026-05-01T00:00:00Z`, then `Synthetic calendar`. Review the
+   proposal and type `yes`. Save the displayed record UUID locally.
+2. In `history`, leave both clocks blank for now and enter `meeting_day`.
+   The owner can inspect history, conflicts, source IDs and revisions here.
+3. In `policy`, paste the record UUID, enter `assistant-demo obsidian` and
+   confirm. This replaces all grants on this record. A blank list revokes them.
+4. In `context`, enter `assistant-demo`, leave both times blank, enter
+   `Tuesday` or `#` followed by the UUID, then leave the byte budget blank.
+   Inspect the exact JSON before typing `yes`. Only that packet goes to stdout.
+   Give the approved JSON directly to the intended assistant. Nothing is sent
+   automatically. Use `records trace` and the citation to inspect local evidence.
+5. Run `records correct` with the old UUID, `Thursday`, the effective UTC time
+   and a new source. Grant the new UUID separately. Use `withdraw` to end a
+   lineage. The CLI records acceptance time locally. Use the demo for backdated
+   knowledge cutoffs. Unknown effective dates never win.
+6. Use `search` for a scoped preview or `session` for repeated searches.
+   Type `search` at the session menu, then follow hidden prompts. Enter `lock`
+   to close. A 120-second idle prompt closes the session. Search uses literal
+   terms in approved values only. No natural language interpretation is assumed.
+
+## Edit a controlled view
+
+Run `records obsidian export`, enter a new sibling directory such as `notes`,
+review the proposed plaintext files and approve. Open that directory as a
+separate Obsidian vault with sync and third-party plugins disabled. Disable
+automatic link rewrites. History notes may link to their approved predecessor.
+Keep the quoted YAML id, delimiters, final newline and generated link intact.
+Rename a file freely. Edit one fact body on a single line, or put one plain
+Markdown draft in Inbox. Close the editor before reviewing.
+
+Use `records obsidian review`, specify an effective UTC time and approve the
+diff. The prior note is restored. The new record starts local-only. Grant its
+UUID with `policy`, then repeat `obsidian export` for the new history note.
+Missing notes never delete records. Keep one pending change at a time. Back up
+dirty files privately before manually reconciling stale edits in a fresh view.
+Revocation cannot recall earlier plaintext. Remove obsolete copies yourself.
+
+## Recover and synchronize
+
+Use `records verify` and `records backup` with a new destination outside both
+directories. Store the bundle independently of a **matching protected copy of
+the entire owner directory**, including the checkpoint. Refresh each pair
+after changes. On a fresh machine install the same tools, recover the owner
+copy to a private directory and run
+
+```sh
+punk-records --vault recovered.git --owner recovered-owner restore
+punk-records --vault recovered.git --owner recovered-owner verify
+```
+
+At the restore prompt enter the absolute bundle path or a trusted remote URL.
+Check the reported revision and record count against the independent backup
+log, inspect history and repeat a known query. Use a new target and an isolated
+owner copy for drills. An older checkpoint proves freshness only through that
+revision. Never downgrade a live checkpoint. Confirm the latest policy before
+releasing anything from a recovered copy.
+
+`records sync push` explicitly pushes main without force and checks the remote
+head. `records sync fetch` verifies a fast-forward. Supply a dedicated private,
+empty bare remote by absolute path or a credential-free ssh:// or https:// URL.
+Transport authentication must already work with isolated Git configuration.
+Only local file transport has been tested. Never pass tokens in a URL.
+Resolve divergence offline, retaining both histories. `records rotate` creates
+a verified new root with fresh keys and all canonical records. Keep the old
+owner copy for old history and receipts. Use a new remote for the new root.
+
+See [architecture](./architecture.md), [skill](../skills/punk-records/SKILL.md),
+[contributing](../CONTRIBUTING.md) and [roadmap](./roadmap.md).

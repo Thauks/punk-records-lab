@@ -2,7 +2,7 @@
 
 Implemented the initial offline workflow through recovery, reviewed edits,
 rotation and local Git synchronization. The skill passed structural validation
-and a fresh-assistant boundary exercise. No license, publication or real data.
+and a fresh-assistant boundary exercise. v0.1.0 is a synthetic preview. No license or real data.
 
 43 pytest cases pass locally, including 23 privacy or recovery cases. Ruff
 passes. Clean install and two isolated demos completed. All four scales ran at

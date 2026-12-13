@@ -1,117 +1,67 @@
 # Punk Records
 
-An offline, single-owner knowledge engine for time-sensitive facts and Markdown notes.
-A local CLI verifies signed encrypted Git history, resolves corrections and creates
-small evidence packets for a named consumer. No model, hosted service or Obsidian
-installation is required.
+**Keep your memory when you switch AI assistants.**
 
-**Synthetic research preview.** Use disposable data. Read [Security](SECURITY.md)
-before creating a vault. No license has been selected. Redistribution and reuse
-terms remain an owner decision.
+Punk Records stores facts and notes in an encrypted Git vault you control. Ask a question locally, check the evidence, then choose exactly what an assistant gets to see. The whole thing works offline, even if you never connect an AI.
 
-## Install and run
+[Run the demo](#run-the-demo) · [Try your own vault](docs/owner-guide.md) · [README for AI](README.ai.md) · [Security](SECURITY.md)
 
-Use a trusted checkout on macOS or Linux with Python 3.12+ including SQLite FTS5,
-Git with SSH signing (2.34+), OpenSSH with ssh-keygen and **age and age-keygen
-v1.4.0** on PATH. Install the matching binaries from the
-[age release](https://github.com/FiloSottile/age/releases/tag/v1.4.0).
-From the source root run
+> **v0.1.0 · Synthetic preview**
+> Use fictional data for now. The engine has yet to undergo independent security review. The local owner directory contains unencrypted private keys.
+
+## What day do we meet?
+
+Imagine you usually meet on Tuesday. On June 4, you learn the meeting moved to Thursday, effective June 1. The reason is private.
+
+| You ask | Punk Records answers |
+| --- | --- |
+| What day do we meet now? | Thursday |
+| Looking back, what day applied on June 2? | Thursday |
+| What would you have told me on June 2? | Tuesday |
+| Why did it change? | Insufficient approved evidence |
+
+That third answer is why Punk Records keeps two dates. **When something became true** can differ from **when you learned it**. Corrections preserve both.
+
+For a scheduling assistant, the entire approved answer can be this small.
+
+```json
+{"evidence":[{"text":"Thursday","cite":"98204d8a-6a33-4e7c-9e65-f173f9cd1202"}]}
+```
+
+You can trace that citation back to a source and signed revision on your machine. The assistant gets the day and a reference. The reason stays in your vault.
+
+## Run the demo
+
+Use macOS or Linux with Python 3.12+ including SQLite FTS5, Git 2.34+ with SSH signing, OpenSSH `ssh-keygen`, and [age and age-keygen v1.4.0](https://github.com/FiloSottile/age/releases/tag/v1.4.0) on your PATH. This preview checks the exact age version.
 
 ```sh
+git clone --branch v0.1.0 https://github.com/Thauks/punk-records-lab.git
+cd punk-records-lab
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install -c requirements-dev.txt .
 punk-records demo
 ```
 
-The demo creates and removes a temporary environment. It prints the Tuesday to
-Thursday correction, a withheld explanation, three approved packets, and the
-result of restoring all 19 records. See [the example](examples/synthetic-vault/README.md)
-and [measured results](docs/test.md#measured-results).
+The demo creates a temporary vault and disposable keys. It walks through the meeting change, reviews a Friday correction from a Markdown note, then restores the encrypted backup and checks the original citations. It cleans up when it exits. No API key, server or Obsidian installation required.
 
-## Try a vault
+Look for this last line.
 
-Leave the engine checkout. Choose a **new, private, unsynced directory** outside
-any Git repository. The CLI hides prompt input, including confirmations. Paste
-one answer at a time. Use a trusted terminal, never a shared assistant shell.
-
-```sh
-mkdir -m 700 schedule-lab
-cd schedule-lab
-records() { punk-records --vault data.git --owner owner "$@"; }
-records init
-records add
-records history
-records policy
-records context
+```text
+Restore verified. All 19 records and three answers match.
 ```
 
-1. In `add`, leave subject blank for a new UUID. Enter `meeting_day`, `fact`,
-   `Tuesday`, `2026-05-01T00:00:00Z`, then `Synthetic calendar`. Review the
-   proposal and type `yes`. Save the displayed record UUID locally.
-2. In `history`, leave both clocks blank for now and enter `meeting_day`.
-   The owner can inspect history, conflicts, source IDs and revisions here.
-3. In `policy`, paste the record UUID, enter `assistant-demo obsidian` and
-   confirm. This replaces all grants on this record. A blank list revokes them.
-4. In `context`, enter `assistant-demo`, leave both times blank, enter
-   `Tuesday` or `#` followed by the UUID, then leave the byte budget blank.
-   Inspect the exact JSON before typing `yes`. Only that packet goes to stdout.
-   Give the approved JSON directly to the intended assistant. Nothing is sent
-   automatically. Use `records trace` and the citation to inspect local evidence.
-5. Run `records correct` with the old UUID, `Thursday`, the effective UTC time
-   and a new source. Grant the new UUID separately. Use `withdraw` to end a
-   lineage. The CLI records acceptance time locally. Use the demo for backdated
-   knowledge cutoffs. Unknown effective dates never win.
-6. Use `search` for a scoped preview or `session` for repeated searches.
-   Type `search` at the session menu, then follow hidden prompts. Enter `lock`
-   to close. A 120-second idle prompt closes the session. Search uses literal
-   terms in approved values only. No natural language interpretation is assumed.
+## Where to go next
 
-## Edit a controlled view
+| I want to… | Start here |
+| --- | --- |
+| Add a fact and decide who can see it | [Your first synthetic vault](docs/owner-guide.md#try-a-vault) |
+| Edit selected notes in Obsidian | [Export and review Markdown](docs/owner-guide.md#edit-a-controlled-view) |
+| Move to a new machine | [Back up both halves](docs/owner-guide.md#recover-and-synchronize) |
+| Give an assistant a question and evidence | [AI guide](README.ai.md) and [companion skill](skills/punk-records/SKILL.md) |
+| See how it works | [Architecture](docs/architecture.md) and [measured results](docs/test.md#measured-results) |
+| Work on the engine | [Contributing](CONTRIBUTING.md) and [roadmap](docs/roadmap.md) |
 
-Run `records obsidian export`, enter a new sibling directory such as `notes`,
-review the proposed plaintext files and approve. Open that directory as a
-separate Obsidian vault with sync and third-party plugins disabled. Disable
-automatic link rewrites. History notes may link to their approved predecessor.
-Keep the quoted YAML id, delimiters, final newline and generated link intact.
-Rename a file freely. Edit one fact body on a single line, or put one plain
-Markdown draft in Inbox. Close the editor before reviewing.
+**Keep the owner directory separate.** The encrypted Git repository alone cannot recover your knowledge. Protect a matching copy of the owner directory separately, and keep any exported Markdown private.
 
-Use `records obsidian review`, specify an effective UTC time and approve the
-diff. The prior note is restored. The new record starts local-only. Grant its
-UUID with `policy`, then repeat `obsidian export` for the new history note.
-Missing notes never delete records. Keep one pending change at a time. Back up
-dirty files privately before manually reconciling stale edits in a fresh view.
-Revocation cannot recall earlier plaintext. Remove obsolete copies yourself.
-
-## Recover and synchronize
-
-Use `records verify` and `records backup` with a new destination outside both
-directories. Store the bundle independently of a **matching protected copy of
-the entire owner directory**, including the checkpoint. Refresh each pair
-after changes. On a fresh machine install the same tools, recover the owner
-copy to a private directory and run
-
-```sh
-punk-records --vault recovered.git --owner recovered-owner restore
-punk-records --vault recovered.git --owner recovered-owner verify
-```
-
-At the restore prompt enter the absolute bundle path or a trusted remote URL.
-Check the reported revision and record count against the independent backup
-log, inspect history and repeat a known query. Use a new target and an isolated
-owner copy for drills. An older checkpoint proves freshness only through that
-revision. Never downgrade a live checkpoint. Confirm the latest policy before
-releasing anything from a recovered copy.
-
-`records sync push` explicitly pushes main without force and checks the remote
-head. `records sync fetch` verifies a fast-forward. Supply a dedicated private,
-empty bare remote by absolute path or a credential-free ssh:// or https:// URL.
-Transport authentication must already work with isolated Git configuration.
-Only local file transport has been tested. Never pass tokens in a URL.
-Resolve divergence offline, retaining both histories. `records rotate` creates
-a verified new root with fresh keys and all canonical records. Keep the old
-owner copy for old history and receipts. Use a new remote for the new root.
-
-See [architecture](docs/architecture.md), [skill](skills/punk-records/SKILL.md),
-[contributing](CONTRIBUTING.md) and [roadmap](docs/roadmap.md).
+[Release notes](CHANGELOG.md) · [Known risks](SECURITY.md) · No software license has been selected.
