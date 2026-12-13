@@ -97,6 +97,7 @@ def query(v: Vault, idx: Index, release: bool) -> None:
     if not pkt:
         show("Insufficient approved evidence within budget.")
         return
+    show("Effective UTC", pkt.effective, "Known UTC", pkt.known)
     show("Destination", ascii(dest), "Preview", pkt.data.decode())
     confirm("Release these exact bytes to stdout")
     sys.stdout.buffer.write(approve(v, idx, pkt, q, budget, e, k, dest))
