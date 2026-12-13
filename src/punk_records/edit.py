@@ -17,6 +17,12 @@ class Proposal:
     evidence: str
     parent: str | None = None
     imported: bool = False
+    valid_until: str | None = None
+
+    def __post_init__(self):
+        start = instant(self.effective)
+        if self.valid_until is not None:
+            check(start < instant(self.valid_until))
 
     def accept(self, v: Vault, clock=now) -> str:
         stamp = clock()
@@ -36,6 +42,7 @@ class Proposal:
             predicate=self.predicate,
             value=self.value,
             valid_from=instant(self.effective),
+            valid_until=self.valid_until,
             recorded_at=stamp,
             source_id=source.id,
             supersedes=self.parent,
@@ -65,7 +72,16 @@ def correction(
     r = v.rows[i]
     check(r.source_id and r.status != "proposed")
     return Proposal(
-        v.head, r.subject, r.predicate, r.kind, value, effective, evidence, i, imported
+        v.head,
+        r.subject,
+        r.predicate,
+        r.kind,
+        value,
+        effective,
+        evidence,
+        i,
+        imported,
+        r.valid_until,
     )
 
 
@@ -84,3 +100,20 @@ def permissions(v: Vault, i: str, destinations: list[str], clock=now) -> Record:
             for d in destinations
         ),
     )
+
+
+def reset_grants(v: Vault, clock=now) -> None:
+    """Explicit offline recovery. No previously granted value remains eligible."""
+    from .query import Policy
+
+    v.require_writer()
+    base = v.head
+    stamp = clock()
+    revocations = [
+        Record(kind="policy", subject=p.subject, predicate="release", recorded_at=stamp)
+        for p in Policy(v.rows).latest.values()
+        if p.grants
+    ]
+    if revocations:
+        base = v.append(revocations, base)
+    v.reconcile(base)

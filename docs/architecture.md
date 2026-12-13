@@ -36,7 +36,7 @@ through inactive intermediates. The current policy filters unique winners before
 FTS5 sees their values. Unknown dates, hidden winners and ambiguous predicates
 yield no evidence. The session reuses a view while destination, signed revision
 and temporal interval match. A changed head forces reopening. Terms are literal
-AND queries sorted by BM25 and ID. Equal text collapses to a single citation.
+AND queries sorted by BM25 and ID. Equal text from distinct records requires owner disambiguation.
 Use exact IDs when distinct sources for identical values matter.
 
 The only derived grant in v1 divides a numeric fact by an exact same-subject
@@ -47,11 +47,25 @@ and writes age-encrypted citation maps in the trusted owner directory. Receipt
 integrity depends on this directory. Back it up separately for durable aliases.
 A packet carries no recipient name. The owner controls delivery.
 
+Text previews keep the first 50 hits. Context scans stable pages of 50 up to
+250 ranked candidates and probes one more to detect exhaustion. A local hint
+reports incomplete work. Predicate selection stays capped at 50. SQLite may
+still score the full matching set.
+
+Version 2 encrypted receipts include the alias, effective UTC, knowledge
+cutoff and SHA-256 of the exact approved packet. A legacy null time is
+unknown. Neither query terms nor clock metadata enter the external packet.
+
+The persisted schema requires explicit IDs, version and UTC timestamp syntax.
+Python creation defaults are applied before serialization. Actual calendar
+validity, temporal ordering, source references, grants and lineage are also
+checked by the reader. The independent schema test is a development dependency.
+
 ## Views
 
 `obsidian.Workspace` tracks opaque note IDs, source rows, previous links and
 digests in an encrypted per-path baseline. Only the fixed quoted id property,
 body and generated link are accepted. Malformed markup and rich embeds fail
-closed. Only clean new history notes are written. The Inbox accepts plain drafts.
+closed. Only clean new history notes are written. The Inbox accepts plain drafts. Select one file per review. An encrypted baseline tracks distinct accepted drafts and per-note revisions.
 After a correction, separate permission and export steps deliberately require
 the owner to review the new plaintext. No background synchronizer runs.

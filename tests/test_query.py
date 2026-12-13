@@ -4,7 +4,7 @@ import pytest
 
 from punk_records.fixture import at, fact, ident, policy, sample
 from punk_records.model import validate
-from punk_records.query import Index, approve, trace
+from punk_records.query import AmbiguousEvidence, Index, approve, trace
 from punk_records.vault import Vault
 
 pytestmark = pytest.mark.privacy
@@ -102,7 +102,11 @@ def test_projection_and_ranking():
     idx = index(rows + extra)
     idx.select("assistant-demo")
     assert [i for i, _ in idx.search('"cafe"')] == [ident(80), ident(81)]
-    assert len(idx.packet("cafe").refs) == 1
+    for budget in (128, 512):
+        with pytest.raises(AmbiguousEvidence):
+            idx.packet("cafe", budget)
+    for n in (80, 81):
+        assert idx.packet("#" + ident(n), 128).refs[0][1] == ident(n)
 
     def packet(rs):
         idx = index(rs)
@@ -160,3 +164,111 @@ def test_memory_only(monkeypatch):
     for _ in range(50):
         idx.select("assistant-demo")
         assert idx.packet("Thursday")
+
+
+def test_predicate_lookup():
+    idx = index(sample())
+    idx.select("assistant-demo")
+    for q in ("meeting day", "meeting_day", "@meeting day"):
+        pkt = idx.packet(q)
+        assert pkt.refs[0][1] == ident(2)
+        assert (
+            b"Thursday" in pkt.data
+            and b"meeting" not in pkt.data
+            and ident(90).encode() not in pkt.data
+        )
+    assert not idx.search("@reason")
+    idx.select("unknown")
+    assert not idx.search("@meeting_day")
+
+
+def test_duplicate_hit_same_claim(monkeypatch):
+    idx = index(sample())
+    idx.select("assistant-demo")
+    monkeypatch.setattr(idx, "candidates", lambda q: [(ident(2), "Thursday")] * 2)
+    assert len(idx.packet("Thursday").refs) == 1
+
+
+@pytest.mark.parametrize("count", [50, 250])
+def test_scan_budget(count):
+    rows = sample() + [
+        fact(
+            i,
+            "atlas " + ("x" * 300 if i < count + 100 else "ok"),
+            subject=ident(i),
+            policy_id=ident(21),
+        )
+        for i in range(100, 101 + count)
+    ]
+    idx = index(rows)
+    idx.select("assistant-demo")
+    assert len(idx.search("atlas")) == 50
+    pkt = idx.packet("atlas", 128)
+    if count == 50:
+        assert (
+            len(pkt.data) <= 128
+            and pkt.refs[0][1] == ident(150)
+            and not idx.scan_limited
+        )
+    else:
+        assert pkt is None and idx.scan_limited
+
+
+def test_scope_receipt(tmp_path):
+    from punk_records.query import encode
+    from punk_records.vault import atomic, digest
+
+    v = Vault.create(tmp_path / "data", tmp_path / "keys")
+    v.append(sample(), v.head)
+    d = "assistant-demo"
+    idx = Index(v.rows, v.head, v.revisions, at)
+    for day in ("06-02", "06-05"):
+        idx.select(d, at(day), at())
+        pkt = idx.packet("Thursday")
+        approve(v, idx, pkt, "Thursday", 512, at(day), at(), d)
+        alias = pkt.refs[0][0]
+        receipt = trace(v, alias)
+        assert receipt[4]["effective"] == at(day) and receipt[4]["known"] == at()
+        assert receipt[4]["packet_sha256"] == digest(pkt.data)
+        assert at(day).encode() not in pkt.data
+    legacy = receipt[:4] + receipt[-1:]
+    atomic(v.state / (alias + ".age"), v.encrypt(encode(legacy)))
+    assert trace(v, alias)[4]["effective"] is None
+
+
+def test_approval_boundary(tmp_path):
+    v = Vault.create(tmp_path / "data", tmp_path / "keys")
+    v.append(sample(), v.head)
+    t = [at("06-02")]
+    idx = Index(v.rows, v.head, v.revisions, lambda: t[0])
+    idx.select("assistant-demo")
+    pkt = idx.packet("Tuesday")
+    t[0] = at()
+    with pytest.raises(ValueError):
+        approve(v, idx, pkt, "Tuesday", 512, None, None, "assistant-demo")
+
+
+@pytest.mark.recovery
+def test_receipt_coverage(tmp_path):
+    import shutil
+
+    v = Vault.create(tmp_path / "data", tmp_path / "state")
+    v.append(sample(), v.head)
+    v.backup(tmp_path / "before")
+    old = v.head
+    assert "match local" in v.coverage()
+    idx = Index(v.rows, v.head, v.revisions, at)
+    idx.select("assistant-demo")
+    pkt = idx.packet("Thursday")
+    approve(v, idx, pkt, "Thursday", 512, None, None, "assistant-demo")
+    assert v.head == old and "grew" in v.coverage()
+    v.backup(tmp_path / "after")
+    shutil.copytree(v.state, tmp_path / "copy")
+    other = Vault.restore(
+        tmp_path / "restored", tmp_path / "copy", str(tmp_path / "after")
+    )
+    alias = pkt.refs[0][0]
+    assert trace(other, alias) == trace(v, alias)
+    assert "match local" in other.coverage()
+    (other.state / (alias + ".age")).unlink()
+    assert "incomplete" in other.coverage()

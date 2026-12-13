@@ -82,3 +82,49 @@ def test_reject_record(fields):
     obj = sample()[2].model_dump(mode="json")
     with pytest.raises(ValueError):
         Record.parse(json.dumps(obj | fields))
+
+
+@pytest.mark.parametrize(
+    "capture,recorded", [("06-05", "06-05"), ("06-01", "06-05"), ("06-05", "06-01")]
+)
+def test_future_source(capture, recorded):
+    source = sample()[0].model_copy(
+        update={"captured_at": at(capture), "recorded_at": at(recorded)}
+    )
+    claim = fact(75, "Friday", recorded_at=at("06-02"))
+    with pytest.raises(ValueError):
+        validate([source, claim])
+
+
+def test_contemporaneous_retroactive_source():
+    source = sample()[0].model_copy(update={"captured_at": at(), "recorded_at": at()})
+    claim = fact(75, "Friday", recorded_at=at())
+    rows = validate([source, claim])
+    assert not resolve(rows, at("06-01"), at("06-02"))
+    assert resolve(rows, at("06-01"), at())
+
+
+def test_persisted_schema_contract():
+    import fastjsonschema
+
+    validate_json = fastjsonschema.compile(
+        json.loads(Path("schemas/record.json").read_text()), use_default=False
+    )
+    record = fact(70, "東京\nCafé", kind="note").model_dump(mode="json")
+    record.pop("id")
+    record.pop("schema_version")
+    created = Record.model_validate_json(json.dumps(record))
+    data = created.model_dump(mode="json")
+    assert validate_json(data) == data
+    for invalid in ("extra" + data["recorded_at"], data["recorded_at"] + "extra"):
+        with pytest.raises(fastjsonschema.JsonSchemaException):
+            validate_json(data | {"recorded_at": invalid})
+    assert Record.parse(json.dumps(data)) == created
+    for obj in [
+        {k: v for k, v in data.items() if k != missing}
+        for missing in ("id", "schema_version")
+    ] + [data | {"recorded_at": "2026-05-01T08:00:00"}]:
+        with pytest.raises(fastjsonschema.JsonSchemaException):
+            validate_json(obj)
+        with pytest.raises(ValueError):
+            Record.parse(json.dumps(obj))

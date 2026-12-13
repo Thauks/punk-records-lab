@@ -8,7 +8,16 @@ maps approved citations to encrypted local receipts. edit.py and obsidian.py
 share an owner-reviewed proposal. The skill consumes only released packets.
 
 Use a disposable venv and follow CONTRIBUTING.md. The CLI requires POSIX
-permissions, file locking and a private terminal. One writer, one dirty note,
+permissions, file locking and a private terminal. One writer, one selected edit per review,
 one session view. Trust the local host and owner directory. No daemon, external
 model or persistent plaintext index. Read SECURITY.md before broadening scope.
 Resume from the next verification tasks in progress.md.
+
+On a new checkout run the regression drill in tests/test_journey.py.
+The review marker is local to the bare directory. Fresh restores need
+reconciliation. The signer-free profile is restricted to inspection.
+See docs/owner-guide.md for scope, receipt coverage and recovery semantics.
+
+Inbox review persists a unique unchanged rename in its encrypted mapping.
+After review the old filename can be reused for a new draft. Ambiguous moves
+leave the previous mapping intact.

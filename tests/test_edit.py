@@ -95,3 +95,97 @@ def test_inbox(view):
 @pytest.mark.recovery
 def test_demo():
     demo()
+
+
+def test_correct_interval(view, monkeypatch):
+    from punk_records import cli
+    from punk_records.model import resolve
+
+    v = view.v
+    parent = fact(80, "Tuesday", predicate="temporary", valid_until=at("06-10"))
+    v.append([parent], v.head)
+    p = correction(v, parent.id, "Friday", at("06-01"), "typo")
+    assert p.valid_until == at("06-10")
+    monkeypatch.setattr(cli, "ask", lambda _: "open")
+    assert cli.review_interval(p).valid_until is None
+    with pytest.raises(ValueError):
+        correction(v, parent.id, "Friday", at("06-10"), "invalid")
+    p.accept(v, at)
+    key = parent.subject, parent.predicate
+    assert resolve(v.rows, at("06-09"), at())[key][0].value == "Friday"
+    assert resolve(v.rows, at("06-09"), at("06-02"))[key][0].value == "Tuesday"
+    assert key not in resolve(v.rows, at("06-10"), at())
+
+
+def test_unrelated_revision(view):
+    v = view.v
+    v.append([fact(89, "Blue", predicate="color")], v.head)
+    for refresh in (False, True):
+        w = Workspace(v, view.root)
+        assert not w.plan()
+        if refresh:
+            w.export({})
+        p = next(p for p in w.records.iterdir() if "Thursday" in p.read_text())
+        old = p.read_bytes()
+        p.write_bytes(old.replace(b"Thursday", b"Friday"))
+        assert len(Workspace(v, w.root).review()) == 1
+        assert b"Friday" in p.read_bytes()
+        p.write_bytes(old)
+
+
+def test_changed_permissions(view):
+    from punk_records.fixture import policy
+
+    v = view.v
+    v.append([policy(88, stamp=at()).model_copy(update={"subject": ident(21)})], v.head)
+    view.export(view.plan())
+    p = next(p for p in view.records.iterdir() if "Thursday" in p.read_text())
+    p.write_text(p.read_text().replace("Thursday", "Friday"))
+    with pytest.raises(Conflict):
+        Workspace(v, view.root).review()
+    assert "Friday" in p.read_text()
+
+
+def test_independent_drafts(view):
+    for name in ("a.md", "b.md"):
+        (view.inbox / name).write_text("Same text")
+    changes = view.review()
+    assert len(changes) == 2
+    a = next(iter(changes))
+    view.accept(a, view.proposal(a, at()), at)
+    w = Workspace(view.v, view.root)
+    assert len(w.review()) == 1
+    b = next(iter(w.review()))
+    assert b != a
+    w.accept(b, w.proposal(b, at()), at)
+    (w.inbox / "a.md").rename(w.inbox / "renamed.md")
+    assert not Workspace(view.v, view.root).review()
+    assert len([r for r in view.v.rows.values() if r.predicate == "inbox"]) == 2
+
+
+def test_reuse_name_after_inbox_rename(view):
+    original = view.inbox / "a.md"
+    original.write_text("Accepted")
+    key = next(iter(view.review()))
+    view.accept(key, view.proposal(key, at()), at)
+    head = view.v.head
+    renamed = original.rename(view.inbox / "b.md")
+    assert not Workspace(view.v, view.root).review()
+    original.write_text("New draft")
+    reopened = Workspace(view.v, view.root)
+    assert list(reopened.review().values()) == [(original, "New draft")]
+    assert renamed.read_text() == "Accepted"
+    assert view.v.head == head
+
+
+def test_ambiguous_rename_preserves_baseline(view):
+    original = view.inbox / "a.md"
+    original.write_text("Accepted")
+    key = next(iter(view.review()))
+    view.accept(key, view.proposal(key, at()), at)
+    before = view.file.read_bytes()
+    original.rename(view.inbox / "b.md")
+    (view.inbox / "c.md").write_text("Accepted")
+    with pytest.raises(Conflict):
+        view.review()
+    assert view.file.read_bytes() == before

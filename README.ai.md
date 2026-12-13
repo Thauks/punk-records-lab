@@ -2,7 +2,7 @@
 
 [Human README](README.md) · [Companion skill](skills/punk-records/SKILL.md) · [Contributor instructions](AGENTS.md)
 
-Punk Records v0.1.0 has two distinct workflows. If the owner asks about their knowledge, use the packet workflow below. If a maintainer asks you to change the public engine, use the [development workflow](#working-on-the-engine). Permission to edit code grants no access to anyone’s vault.
+Punk Records has two distinct workflows. If the owner asks about their knowledge, use the packet workflow below. If a maintainer asks you to change the public engine, use the [development workflow](#working-on-the-engine). Permission to edit code grants no access to anyone’s vault.
 
 ## Answer a question from an approved packet
 
@@ -45,3 +45,11 @@ Attribute the receipt to the owner. Never infer a push from a local commit, a re
 ## Working on the engine
 
 Read [AGENTS.md](AGENTS.md) first, then follow its reading order. [Current context](llm/context.md), [decisions](llm/decisions.md) and [progress](llm/progress.md) describe the implementation. Use the [development commands](CONTRIBUTING.md) with disposable fixtures only. The [acceptance contract](docs/test.md) separates measured results from open checks. Keep authorization and validation inside the engine.
+
+### Scope check
+
+A JSON packet alone does not establish who should receive it. Ask the owner
+for the approved question and recipient if either is missing. A SHA-256 value
+allows byte comparison. It does not authenticate the recipient or prove delivery.
+If the same value could answer unrelated questions, do not assign it a subject
+without an explicit owner-provided scope. Never forward an existing release.

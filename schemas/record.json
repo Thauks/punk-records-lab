@@ -69,7 +69,6 @@
   "properties": {
     "schema_version": {
       "const": 1,
-      "default": 1,
       "title": "Schema Version",
       "type": "integer"
     },
@@ -115,6 +114,7 @@
     "valid_from": {
       "anyOf": [
         {
+          "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(?:\\.\\d{1,6})?Z$",
           "type": "string"
         },
         {
@@ -127,6 +127,7 @@
     "valid_until": {
       "anyOf": [
         {
+          "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(?:\\.\\d{1,6})?Z$",
           "type": "string"
         },
         {
@@ -137,6 +138,7 @@
       "title": "Valid Until"
     },
     "recorded_at": {
+      "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(?:\\.\\d{1,6})?Z$",
       "title": "Recorded At",
       "type": "string"
     },
@@ -233,6 +235,7 @@
     "captured_at": {
       "anyOf": [
         {
+          "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(?:\\.\\d{1,6})?Z$",
           "type": "string"
         },
         {
@@ -244,6 +247,8 @@
     }
   },
   "required": [
+    "id",
+    "schema_version",
     "kind",
     "subject",
     "predicate",

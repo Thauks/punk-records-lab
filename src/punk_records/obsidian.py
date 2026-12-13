@@ -29,6 +29,7 @@ def render(alias: str, body: str, previous: str | None) -> bytes:
 
 class Workspace:
     def __init__(self, v: Vault, path: Path):
+        v.require_review()
         self.v = v
         self.root = safe(path)
         separate(self.root, v.path, v.state)
@@ -47,13 +48,16 @@ class Workspace:
             p.mkdir(mode=0o700, exist_ok=True)
 
     def save(self) -> None:
+        for entry in self.notes.values():
+            if len(entry) == 3:
+                entry.append(self.head)
         data = encode([self.v.vault, self.v.head, self.notes, self.done])
         atomic(self.file, self.v.encrypt(data))
         self.head = self.v.head
 
     def scan(self):
         found = {}
-        inbox = {}
+        drafts = {}
         for folder in (self.records, self.inbox):
             for path in safe(folder).iterdir():
                 check(
@@ -67,8 +71,7 @@ class Workspace:
                 if folder == self.inbox:
                     plain(text)
                     check(not text.startswith("---"))
-                    if digest(data) not in self.done:
-                        inbox[digest(data)] = (path, text)
+                    drafts[path.name] = (path, text)
                     continue
                 match = re.fullmatch(
                     r'---\nid: "([0-9a-f-]{36})"\n---\n(.*)\n', text, re.DOTALL
@@ -76,14 +79,14 @@ class Workspace:
                 check(match)
                 alias, body = match.groups()
                 check(alias in self.notes and alias not in found)
-                _i, prev, old = self.notes[alias]
+                _i, prev, old = self.notes[alias][:3]
                 if prev:
                     suffix = f"\n\nPrevious [[{prev}]]"
                     check(body.endswith(suffix))
                     body = body[: -len(suffix)]
                 plain(body)
                 found[alias] = (path, body, digest(data) != old)
-        return found, inbox
+        return found, drafts
 
     def plan(self):
         found, _ = self.scan()
@@ -115,6 +118,7 @@ class Workspace:
 
     def export(self, plan: dict) -> None:
         with self.v.locked():
+            self.v.require_review()
             self.v.guard(self.v.head)
             found, _ = self.scan()
             if any(dirty for _, _, dirty in found.values()):
@@ -136,15 +140,82 @@ class Workspace:
                 check(data == render(a, r.value, prev))
                 with safe(self.records / (a + ".md")).open("xb") as f:
                     f.write(data)
-                self.notes[a] = [i, prev, digest(data)]
+                self.notes[a] = [i, prev, digest(data), self.v.head]
             self.save()
+
+    def check_base(self, alias: str) -> None:
+        entry = self.notes[alias]
+        base = entry[3] if len(entry) > 3 else self.head
+        if base == self.v.head:
+            return
+        check(re.fullmatch("[0-9a-f]{40}", base))
+        chain = self.v.git("rev-list", self.v.head).decode().splitlines()
+        if base not in chain:
+            raise Conflict
+        newer = set(chain[: chain.index(base)])
+        original = self.v.rows[entry[0]]
+        for row in self.v.rows.values():
+            if self.v.revisions[row.id] not in newer:
+                continue
+            if (row.subject, row.predicate) == (
+                original.subject,
+                original.predicate,
+            ) or (row.kind == "policy" and row.subject == original.policy_id):
+                raise Conflict
+
+    def pending(self, drafts: dict) -> dict:
+        # Legacy digests lack file identity. Require explicit reconciliation.
+        legacy = {d for d in self.done if isinstance(d, str)}
+        known = {d[1]: d for d in self.done if isinstance(d, list)}
+        missing = [d for name, d in known.items() if name not in drafts]
+        result = {}
+        renames: dict[str, str] = {}
+        for name, (path, text) in sorted(drafts.items()):
+            content = digest(text.encode())
+            previous = known.get(name)
+            if previous is None:
+                matches = [d for d in missing if d[2] == content]
+                if matches:
+                    new_names = [
+                        n
+                        for n, (_, body) in drafts.items()
+                        if n not in known and digest(body.encode()) == content
+                    ]
+                    if len(matches) != 1 or len(new_names) != 1:
+                        raise Conflict
+                    previous = matches[0]
+                    renames[previous[0]] = name
+            if content in legacy:
+                raise Conflict
+            if previous and previous[2] == content:
+                continue
+            # Pending handles are stable across repeated scans of the same proposal.
+            key = digest(encode([name, content]))
+            result[key] = (path, text)
+        if renames:
+            self.persist_renames(renames)
+        return result
+
+    def persist_renames(self, renames: dict[str, str]) -> None:
+        """Update only the encrypted Inbox mapping after a complete, unambiguous scan."""
+        with self.v.locked():
+            self.v.require_review()
+            self.v.guard(self.v.head)
+            baseline = loads(self.v.decrypt(private(self.file).read_bytes()))
+            if baseline != [self.v.vault, self.head, self.notes, self.done]:
+                raise Conflict
+            for entry in baseline[3]:
+                if isinstance(entry, list) and entry[0] in renames:
+                    entry[1] = renames[entry[0]]
+            atomic(self.file, self.v.encrypt(encode(baseline)))
+            self.done = baseline[3]
 
     def review(self):
         found, inbox = self.scan()
         changes = {a: (p, b) for a, (p, b, dirty) in found.items() if dirty}
-        if changes and self.head != self.v.head:
-            raise Conflict
-        return changes | inbox
+        for alias in changes:
+            self.check_base(alias)
+        return changes | self.pending(inbox)
 
     def proposal(self, a: str, effective: str) -> Proposal:
         _path, body = self.review()[a]
@@ -169,14 +240,9 @@ class Workspace:
     def accept(self, a: str, p: Proposal, clock) -> str:
         changes = self.review()
         path, body = changes[a]
-        check(
-            len(changes) == 1
-            and body == p.value
-            and p.imported
-            and p.head == self.v.head
-        )
+        check(body == p.value and p.imported and p.head == self.v.head)
         if a in self.notes:
-            i, prev, _ = self.notes[a]
+            i, prev, _ = self.notes[a][:3]
             check(p.parent == i)
             original = render(a, self.v.rows[i].value, prev)
             check(path.read_bytes() == render(a, body, prev))
@@ -188,6 +254,13 @@ class Workspace:
                 raise Conflict
             atomic(path, original)
         else:
-            self.done.append(a)
+            existing = next(
+                (d for d in self.done if isinstance(d, list) and d[1] == path.name),
+                None,
+            )
+            if existing:
+                existing[2] = digest(body.encode())
+            else:
+                self.done.append([uid(), path.name, digest(body.encode())])
         self.save()
         return new

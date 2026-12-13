@@ -6,13 +6,18 @@ import re
 import sqlite3
 from dataclasses import dataclass
 from decimal import Decimal
+from itertools import islice
 
 from .model import Record, check, instant, now, resolve, uid
-from .vault import Vault, atomic, private
+from .vault import Vault, atomic, digest, private
 
 
 def encode(obj) -> bytes:
     return json.dumps(obj, ensure_ascii=True, separators=(",", ":")).encode()
+
+
+class AmbiguousEvidence(Exception):
+    """The owner must narrow the approved evidence."""
 
 
 class Policy:
@@ -57,6 +62,9 @@ class Packet:
     head: str
     data: bytes
     refs: tuple[tuple[str, str], ...]
+    effective: str
+    known: str
+    requested: tuple[str | None, str | None]
 
 
 class Index:
@@ -77,6 +85,7 @@ class Index:
         self.db.executescript("""
         PRAGMA temp_store=MEMORY;
         CREATE TABLE records(id TEXT PRIMARY KEY,subject,predicate,recorded,source,policy,parent,revision);
+        CREATE INDEX by_predicate ON records(predicate,subject);
         CREATE INDEX history ON records(subject,predicate,recorded);
         CREATE INDEX lineage ON records(parent);
         CREATE TABLE visible(id TEXT PRIMARY KEY,body TEXT);
@@ -106,8 +115,10 @@ class Index:
         self.policy = None
 
     def select(self, dest: str, e: str | None = None, k: str | None = None) -> None:
+        self.requested = (e, k)
         stamp = self.clock()
         e, k = instant(e or stamp), instant(k or stamp)
+        self.effective, self.known = e, k
         key = (
             dest,
             bisect.bisect(self.boundaries, e),
@@ -132,40 +143,87 @@ class Index:
         self.db.execute("INSERT INTO terms(rowid,body) SELECT rowid,body FROM visible")
         self.view = key
 
+    def by_predicate(self, text: str) -> list[tuple[str, str]]:
+        """Local picker over the current eligible view. Never export labels."""
+        check(self.view and len(text) <= 512)
+        key = "_".join(text.strip().lower().split())
+        return self.db.execute(
+            "SELECT v.id,v.body FROM records r JOIN visible v ON r.id=v.id WHERE r.predicate=? ORDER BY r.subject,v.id LIMIT 50",
+            (key,),
+        ).fetchall()
+
     def search(self, q: str) -> list[tuple[str, str]]:
+        return list(islice(self.candidates(q, require_unique=False), 50))
+
+    def predicate_hits(self, text: str, require_unique: bool):
+        hits = self.by_predicate(text)
+        if require_unique and len(hits) > 1:
+            raise AmbiguousEvidence
+        return hits
+
+    def candidates(self, q: str, *, require_unique: bool = True):
+        """Stream one stable ranking in pages with bounded application work."""
         check(self.view and len(q) <= 512)
         if q.startswith("#"):
             return self.db.execute(
                 "SELECT * FROM visible WHERE id=?", (q[1:],)
             ).fetchall()
+        if q.startswith("@"):
+            return self.predicate_hits(q[1:], require_unique)
         terms = re.findall(r"\w+", q)
         if not terms or len(terms) > 16:
             return []
         match = " AND ".join('"' + word + '"' for word in terms)
-        return self.db.execute(
+        cursor = self.db.execute(
             """SELECT v.id,v.body FROM terms JOIN visible v ON v.rowid=terms.rowid
-        WHERE terms MATCH ? ORDER BY bm25(terms),v.id LIMIT 50""",
+        WHERE terms MATCH ? ORDER BY bm25(terms),v.id LIMIT 251""",
             (match,),
-        ).fetchall()
+        )
+        first = cursor.fetchmany(50)
+        if not first:
+            return self.predicate_hits(q, require_unique)
+        return self.pages(first, cursor)
+
+    @staticmethod
+    def pages(page, cursor):
+        while page:
+            yield from page
+            page = cursor.fetchmany(50)
 
     def packet(self, q: str, budget: int = 512, alias=None) -> Packet | None:
         check(0 < budget <= 65536)
         claims = []
         refs = []
-        seen = set()
-        for i, body in self.search(q):
-            if body in seen:
+        seen: set[str] = set()
+        bodies: set[str] = set()
+        self.scan_limited = False
+        for pos, (i, body) in enumerate(self.candidates(q)):
+            if pos == 250:
+                self.scan_limited = True
+                break
+            if len(body) > budget:
                 continue
+            if i in seen:
+                continue
+            seen.add(i)
+            if body in bodies:
+                raise AmbiguousEvidence
             cite = alias(i) if alias else uid()
             candidate = [*claims, {"text": body, "cite": cite}]
             if len(encode({"evidence": candidate})) <= budget:
-                seen.add(body)
+                bodies.add(body)
                 claims = candidate
                 refs.append((cite, i))
         if not refs:
             return None
         return Packet(
-            self.view[0], self.head, encode({"evidence": claims}), tuple(refs)
+            self.view[0],
+            self.head,
+            encode({"evidence": claims}),
+            tuple(refs),
+            self.effective,
+            self.known,
+            self.requested,
         )
 
 
@@ -179,10 +237,21 @@ def approve(
     k: str | None,
     destination: str,
 ) -> bytes:
+    v.require_review()
     with v.locked():
         v.guard(preview.head)
         check(preview.destination == destination and destination != "obsidian")
+        check((e, k) == preview.requested and index.head == preview.head)
         index.select(destination, e, k)
+        # Re-evaluate current defaults, preserving the original preview instants.
+        check(
+            index.view[1:]
+            == (
+                bisect.bisect(index.boundaries, preview.effective),
+                bisect.bisect(index.boundaries, preview.known),
+            )
+        )
+        index.effective, index.known = preview.effective, preview.known
         # Rebuild using the preview aliases, including when earlier hits were oversized.
         mapping = {i: cite for cite, i in preview.refs}
         check(all(re.fullmatch("[0-9a-f-]{36}", a) for a, _ in preview.refs))
@@ -199,6 +268,13 @@ def approve(
                 preview.head,
                 destination,
                 index.policy.latest[r.policy_id].id,
+                {
+                    "version": 2,
+                    "effective": preview.effective,
+                    "known": preview.known,
+                    "packet_sha256": digest(preview.data),
+                    "alias": alias,
+                },
                 evidence,
             ]
             atomic(v.state / (alias + ".age"), v.encrypt(encode(receipt)))
@@ -209,6 +285,14 @@ def trace(v: Vault, alias: str):
     check(re.fullmatch("[0-9a-f-]{36}", alias))
     receipt = json.loads(v.decrypt(private(v.state / (alias + ".age")).read_bytes()))
     check(receipt[0] == v.vault)
+    if len(receipt) == 5:
+        receipt.insert(4, {"version": 1, "effective": None, "known": None})
+    else:
+        check(
+            len(receipt) == 6
+            and receipt[4]["version"] == 2
+            and receipt[4]["alias"] == alias
+        )
     for i, source, rev in receipt[-1]:
         check(v.revisions[i] == rev and v.rows[i].source_id == source)
     return receipt

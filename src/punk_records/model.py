@@ -25,8 +25,11 @@ def now() -> str:
     return datetime.now(UTC).isoformat(timespec="microseconds").replace("+00:00", "Z")
 
 
+UTC_PATTERN = r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?Z$"
+
+
 def instant(value: str) -> str:
-    if not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?Z", value):
+    if not re.fullmatch(UTC_PATTERN, value):
         raise ValueError("UTC required")
     return (
         datetime.fromisoformat(value)
@@ -35,7 +38,7 @@ def instant(value: str) -> str:
     )
 
 
-Time = Annotated[str, AfterValidator(instant)]
+Time = Annotated[str, Field(pattern=UTC_PATTERN), AfterValidator(instant)]
 
 
 def check(ok: object) -> None:
@@ -89,7 +92,16 @@ class Grant(Strict):
         return self
 
 
+def canonical_schema(schema: dict) -> None:
+    # Defaults are a creation convenience. Persisted records carry both fields.
+    schema["required"] = list(
+        dict.fromkeys(["id", "schema_version", *schema["required"]])
+    )
+    schema["properties"]["schema_version"].pop("default", None)
+
+
 class Record(Strict):
+    model_config = ConfigDict(json_schema_extra=canonical_schema)
     schema_version: Literal[1] = 1
     id: ID = Field(default_factory=uid)
     kind: Literal["fact", "note", "source", "policy"]
@@ -175,8 +187,11 @@ def validate(rows: list[Record]) -> dict[str, Record]:
             policies[r.subject] = r.recorded_at
         for link in r.links:
             check(link.target in by)
+        if r.kind == "source":
+            check(r.captured_at <= r.recorded_at)
         if r.source_id:
-            check(by[r.source_id].kind == "source")
+            source = by[r.source_id]
+            check(source.kind == "source" and source.recorded_at <= r.recorded_at)
         if r.policy_id:
             check(
                 by[r.policy_id].kind == "policy"

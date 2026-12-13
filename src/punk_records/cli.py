@@ -8,15 +8,16 @@ import select
 import signal
 import sys
 import warnings
+from dataclasses import replace
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from .demo import demo
-from .edit import Proposal, correction, permissions
+from .edit import Proposal, correction, permissions, reset_grants
 from .model import check, now, resolve, screen, uid
 from .obsidian import Workspace
-from .query import Index, approve, trace
-from .vault import Conflict, Denied, Integrity, Vault, safe
+from .query import AmbiguousEvidence, Index, approve, trace
+from .vault import Conflict, Denied, Integrity, Vault, digest, safe
 
 
 def show(*items) -> None:
@@ -69,21 +70,59 @@ def dates():
 def query(v: Vault, idx: Index, release: bool) -> None:
     dest = ask("Destination")
     e, k = dates()
-    q = ask("Literal terms or #record-uuid")
+    q = ask("Literal terms, @predicate or #record-uuid")
     idx.select(dest, e, k)
     v.guard(idx.head)
+    if q.startswith("@"):
+        choices = idx.by_predicate(q[1:])
+        if choices:
+            for pos, (i, body) in enumerate(choices, 1):
+                show(pos, idx.rows[i].subject, ascii(body))
+            choice = int(ask("Select local subject by number"))
+            check(1 <= choice <= len(choices))
+            q = "#" + choices[choice - 1][0]
     if not release:
         show(json.dumps(idx.search(q)))
         return
     budget = int(ask("UTF-8 byte budget (default 512)") or 512)
-    pkt = idx.packet(q, budget)
+    try:
+        pkt = idx.packet(q, budget)
+    except AmbiguousEvidence:
+        show(
+            "Multiple claims need disambiguation. Use @predicate to select a subject or #record-uuid for separate releases."
+        )
+        raise Conflict from None
+    if idx.scan_limited:
+        show("Local work limit reached. Refine the query for a more complete search.")
     if not pkt:
         show("Insufficient approved evidence within budget.")
         return
+    purpose = ask("Local purpose for this handoff (never sent)")
+    check(0 < len(purpose.strip()) <= 160)
+    show("Owner review only. Intended purpose", ascii(purpose))
+    show("Effective UTC", pkt.effective, "Known UTC", pkt.known)
     show("Destination", ascii(dest), "Preview", pkt.data.decode())
-    confirm("Release these exact bytes to stdout")
+    show("SHA-256", digest(pkt.data))
+    show(
+        "Recipient identity unverified. Check the destination and scope before copying."
+    )
+    confirm("Approve this exact export to stdout")
     sys.stdout.buffer.write(approve(v, idx, pkt, q, budget, e, k, dest))
     sys.stdout.flush()
+    show(
+        "Export approved. No delivery performed or recipient authenticated by the engine."
+    )
+    show("New receipt state. Refresh your protected owner backup.")
+
+
+def review_interval(p: Proposal) -> Proposal:
+    if p.valid_until:
+        show("Exclusive end UTC", p.valid_until)
+        end = ask("Blank keeps end, open removes it, or enter a replacement UTC")
+        if end:
+            p = replace(p, valid_until=None if end == "open" else end)
+    show("Proposed", ascii(p))
+    return p
 
 
 def edit(v: Vault, action: str) -> None:
@@ -114,7 +153,7 @@ def edit(v: Vault, action: str) -> None:
         if action == "add"
         else correction(v, i, value, effective, evidence)
     )
-    show("Proposed", ascii(p))
+    p = review_interval(p)
     confirm("Accept locally with no disclosure grants")
     show("Record", p.accept(v))
 
@@ -125,19 +164,27 @@ def notes(v: Vault, mode: str) -> None:
     )
     w = Workspace(v, Path(ask("Workspace path")))
     if mode == "review":
-        changes = w.review()
-        for a, (_, body) in changes.items():
-            show(a, ascii(body))
+        try:
+            changes = w.review()
+        except Conflict:
+            show(
+                "Related history or permissions changed. Preserve your file, compare history and review a fresh export in a new directory."
+            )
+            raise
+        for pos, (path, body) in enumerate(changes.values(), 1):
+            show(pos, ascii(path.name), ascii(body))
+        if len({body for _, body in changes.values()}) < len(changes):
+            show("Identical content in distinct files. Each requires review.")
         if not changes:
             show("No changes")
             return
-        if len(changes) > 1:
-            raise Conflict
-        a = next(iter(changes))
+        choice = int(ask("Review one file by number")) if len(changes) > 1 else 1
+        check(1 <= choice <= len(changes))
+        a = list(changes)[choice - 1]
         p = w.proposal(a, ask("Effective UTC"))
         if p.parent:
             show("Original", ascii(v.rows[p.parent].value))
-        show("Proposed", ascii(p))
+        p = review_interval(p)
         confirm("Accept local-only revision and restore original history note")
         show("Accepted locally", w.accept(a, p, now))
         return
@@ -146,6 +193,8 @@ def notes(v: Vault, mode: str) -> None:
         show(ascii(data.decode()))
     if plan:
         confirm("Write these plaintext history notes")
+        w.export(plan)
+    elif w.head != v.head:
         w.export(plan)
     show("New notes", len(plan))
 
@@ -158,6 +207,9 @@ def execute(args) -> None:
         raise ValueError
     path, state = args.vault, args.owner
     action = args.action
+    reader_actions = {"verify", "search", "session", "history", "trace"}
+    if args.read_only and action not in reader_actions:
+        raise Denied
     if action == "init":
         v = Vault.create(path, state)
         show("Initialized. Protect and back up the separate owner directory.", v.head)
@@ -165,13 +217,46 @@ def execute(args) -> None:
     if action == "restore":
         v = Vault.restore(path, state, remote())
         show("Restore verified", v.head, len(v.rows), "records")
+        show(
+            "Policy freshness unknown. Local inspection only. Use reconcile before sharing."
+        )
+        show(v.coverage())
         return
     try:
-        v = Vault(path, state).open()
+        v = Vault(path, state, read_only=args.read_only).open()
     except FileNotFoundError:
         raise
     except Exception as exc:
         raise Integrity from exc
+    if v.read_only and action not in reader_actions:
+        raise Denied
+    if action == "reconcile":
+        if v.reviewed:
+            show(
+                "Local review already complete. External freshness is not independently monitored."
+            )
+            return
+        decision = ask(
+            "Latest head from independent custody, or reset to revoke every grant"
+        )
+        if decision == "reset":
+            confirm(
+                "Revoke all previous grants in this copy and start with local-only access"
+            )
+            reset_grants(v)
+        else:
+            confirm("Confirm the checkpoint came from a current independent record")
+            v.reconcile(decision)
+        show("Local policy review complete", v.head)
+        return
+    if (
+        not v.reviewed
+        and action not in reader_actions
+        and action != "backup"
+        and not (action == "sync" and args.mode == "fetch")
+    ):
+        show("Policy freshness unknown. Reconcile before writing or sharing.")
+        raise Denied
     if action == "rotate":
         new_path, new_state = (
             Path(ask("New vault path")),
@@ -193,9 +278,16 @@ def execute(args) -> None:
         )
     elif action == "verify":
         show("Verified", v.head, len(v.rows), "records")
+        show(
+            "Policy review complete locally. External freshness unmonitored."
+            if v.reviewed
+            else "Policy freshness unknown. Reconcile before disclosure."
+        )
+        show(v.coverage())
     elif action == "backup":
         v.backup(Path(ask("New bundle path")))
         show("Bundle created", v.head)
+        show(v.coverage())
     elif action == "sync":
         target = remote()
         if args.mode == "push":
@@ -208,7 +300,14 @@ def execute(args) -> None:
     elif action == "obsidian":
         notes(v, args.mode)
     elif action == "trace":
-        receipt = trace(v, ask("Citation"))
+        try:
+            receipt = trace(v, ask("Citation"))
+        except FileNotFoundError:
+            show(
+                "Citation absent from this owner copy. Check the alias and its backup date."
+            )
+            show(v.coverage())
+            raise
         show(json.dumps(receipt))
         for _, source, _ in receipt[-1]:
             show(ascii(v.rows[source].value))
@@ -253,6 +352,11 @@ def execute(args) -> None:
 
 def parser():
     p = argparse.ArgumentParser(prog="punk-records")
+    p.add_argument(
+        "--read-only",
+        action="store_true",
+        help="Local inspection without a signing key",
+    )
     p.add_argument("--vault", type=Path, help="Bare encrypted Git directory")
     p.add_argument(
         "--owner", type=Path, help="Separate private key and checkpoint directory"
@@ -274,6 +378,7 @@ def parser():
         "trace",
         "backup",
         "restore",
+        "reconcile",
     ]:
         subs.add_parser(action)
     subs.add_parser("obsidian").add_argument("mode", choices=["export", "review"])

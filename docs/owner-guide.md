@@ -27,8 +27,8 @@ records context
 3. In `policy`, paste the record UUID, enter `assistant-demo obsidian` and
    confirm. This replaces all grants on this record. A blank list revokes them.
 4. In `context`, enter `assistant-demo`, leave both times blank, enter
-   `Tuesday` or `#` followed by the UUID, then leave the byte budget blank.
-   Inspect the exact JSON before typing `yes`. Only that packet goes to stdout.
+   `@meeting day`, choose your subject and leave the byte budget blank.
+   Enter a local purpose and inspect the exact JSON before typing `yes`. Only that packet goes to stdout.
    Give the approved JSON directly to the intended assistant. Nothing is sent
    automatically. Use `records trace` and the citation to inspect local evidence.
 5. Run `records correct` with the old UUID, `Thursday`, the effective UTC time
@@ -38,7 +38,33 @@ records context
 6. Use `search` for a scoped preview or `session` for repeated searches.
    Type `search` at the session menu, then follow hidden prompts. Enter `lock`
    to close. A 120-second idle prompt closes the session. Search uses literal
-   terms in approved values only. No natural language interpretation is assumed.
+   terms with a fallback to exact predicates. No natural language interpretation is assumed.
+
+Corrections inherit the original exclusive end. During CLI or Markdown review, leave the end blank to retain it, enter a new UTC end or type `open` to remove it. The start must precede the chosen end.
+
+### Finding a value you forgot
+
+Enter `@meeting day` to pick an eligible subject locally by number. The picker
+shows up to 50 matches. Only the approved value and citation go into the packet.
+Plain terms search values first and fall back to an exact predicate with spaces
+normalized to underscores. This does not interpret arbitrary questions.
+
+Identical approved values across distinct records require separate scoped
+exports. Use `@predicate` and choose the subject or specify its exact record.
+
+### Manual handoff
+
+Before release enter a short local purpose, such as “Weekly planning”. Review the
+two clocks, intended destination, exact bytes and SHA-256. The purpose stays in
+the terminal. Separately tell the intended assistant the question, destination
+and relevant dates, sharing only what you approve. The CLI writes approved JSON
+to stdout. It cannot verify a human recipient, control copying or revoke delivery.
+
+For an independent two-person check, use two fictional teams and two destinations.
+Have one reviewer match the approved packet to its question and the other decline
+an unlabeled packet. Change a permission, request a fresh export and confirm the
+revoked destination gets nothing. Record only outcomes. Automated tests simulate
+these handoffs. Human verification is still required.
 
 ## Edit a controlled view
 
@@ -53,9 +79,19 @@ Markdown draft in Inbox. Close the editor before reviewing.
 Use `records obsidian review`, specify an effective UTC time and approve the
 diff. The prior note is restored. The new record starts local-only. Grant its
 UUID with `policy`, then repeat `obsidian export` for the new history note.
-Missing notes never delete records. Keep one pending change at a time. Back up
+Missing notes never delete records. Review one pending change per pass. Back up
 dirty files privately before manually reconciling stale edits in a fresh view.
 Revocation cannot recall earlier plaintext. Remove obsolete copies yourself.
+
+A clean refresh can update the workspace checkpoint without rewriting notes.
+Each note retains its original revision. Unrelated commits allow review.
+If related history or permissions changed, keep the dirty file private and
+compare it with owner history and a fresh view before proposing a correction.
+
+Inbox review lists files independently and accepts one selection per pass.
+An unchanged rename is recognized when unambiguous. For ambiguous renames
+or legacy digest-only matches, compare owner history before moving previously
+accepted files outside Inbox. Keep private backups during reconciliation.
 
 ## Recover and synchronize
 
@@ -85,6 +121,30 @@ Only local file transport has been tested. Never pass tokens in a URL.
 Resolve divergence offline, retaining both histories. `records rotate` creates
 a verified new root with fresh keys and all canonical records. Keep the old
 owner copy for old history and receipts. Use a new remote for the new root.
+
+### Receipt coverage
+
+A context release creates owner files without changing the Git head. Run backup
+again, then protect a new matching owner copy. The encrypted coverage checkpoint
+summarizes local receipt ciphertext at bundle creation. Verify compares it to
+the local inventory. A match cannot prove a separate copy exists or rule out
+later releases elsewhere. On restore, trace a known recent citation and compare
+the checkpoint with your independent log before relying on coverage.
+
+### Reconcile restored permissions
+
+Restoring verifies history through a checkpoint. It cannot discover an unseen
+later revocation. New restores and older vaults without a local review marker
+start in local inspection mode. Verify, history, search, trace and fetch remain
+available. Export, push and rotation wait for a local reconciliation decision.
+
+Use `punk-records --vault recovered.git --owner recovered-owner reconcile`.
+Supply the latest full head from independent custody. Do not use the restored
+copy itself as proof. Fetch a known newer revision before retrying a mismatch.
+If currency cannot be established, type `reset` and confirm an offline reset
+of **all** grants. Reauthorize selected records individually and use a separate
+remote for a diverged copy. Restored copies cannot recall previously released
+data. Keep the local marker under the same trusted custody as the checkout.
 
 See [architecture](./architecture.md), [skill](../skills/punk-records/SKILL.md),
 [contributing](../CONTRIBUTING.md) and [roadmap](./roadmap.md).
