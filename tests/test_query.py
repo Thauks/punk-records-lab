@@ -1,0 +1,82 @@
+from dataclasses import replace
+
+import pytest
+
+from punk_records.fixture import at, fact, ident, policy, sample
+from punk_records.model import validate
+from punk_records.query import Index, approve, trace
+from punk_records.vault import Vault
+
+pytestmark = pytest.mark.privacy
+
+
+def index(rows, clock=at):
+    return Index(validate(rows), "head", {r.id: "head" for r in rows}, clock)
+
+
+def test_scope():
+    idx = index(sample())
+    idx.select("assistant-demo")
+    assert idx.search("Thursday") == [(ident(2), "Thursday")]
+    for q in ["why", "rehearsal", "Tuesday", "OR NEAR", "🌳", "' OR 1=1", "*"]:
+        assert not idx.packet(q)
+    for budget in (128, 512, 2000):
+        assert len(idx.packet("Thursday", budget).data) <= budget
+    assert not idx.packet("Thursday", 5)
+    idx.select("unknown")
+    assert not idx.packet("Thursday")
+    idx.select("budget-demo")
+    assert idx.search("#" + ident(9)) == [(ident(9), "0.2500")]
+    assert not idx.packet("600")
+
+
+def test_hidden():
+    rows = sample()
+    rows[3] = rows[3].model_copy(update={"policy_id": None})
+    idx = index(rows)
+    idx.select("assistant-demo")
+    assert not idx.packet("Tuesday") and not idx.packet("Thursday")
+    rows.append(policy(50, stamp=at()).model_copy(update={"subject": ident(21)}))
+    idx = index(rows)
+    idx.select("assistant-demo", at("05-05"), at("05-06"))
+    assert not idx.packet("Tuesday")
+
+
+def test_boundary():
+    time = [at()]
+    idx = index(
+        sample()
+        + [
+            fact(
+                70,
+                "Sunday",
+                recorded_at=at(),
+                valid_from=at("06-06"),
+                supersedes=ident(2),
+                policy_id=ident(21),
+            )
+        ],
+        lambda: time[0],
+    )
+    idx.select("assistant-demo")
+    assert idx.packet("Thursday")
+    time[0] = at("06-06")
+    idx.select("assistant-demo")
+    assert idx.packet("Sunday")
+
+
+def test_release(tmp_path):
+    v = Vault.create(tmp_path / "data", tmp_path / "state")
+    v.append(sample(), v.head)
+    idx = Index(v.rows, v.head, v.revisions, at)
+    dest = "assistant-demo"
+    idx.select(dest)
+    pkt = idx.packet("Thursday")
+
+    def release(p):
+        return approve(v, idx, p, "Thursday", 512, None, None, dest)
+
+    with pytest.raises(ValueError):
+        release(replace(pkt, data=b"edited"))
+    assert release(pkt) == pkt.data
+    assert trace(v, pkt.refs[0][0])[-1] == [[ident(2), ident(20), v.head]]
