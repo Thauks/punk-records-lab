@@ -79,3 +79,24 @@ signer-free reader and verify that search works while mutation is denied.
 Record only software versions and outcomes. Test loss of signing custody
 separately from loss of the decryption identity. Rehearsal on one host cannot
 complete this gate.
+
+## Optional conversation bridge · synthetic preview
+
+Only a **trusted, tool-only host** may run the adapter on the owner account.
+The model must be isolated from the OS, terminal, files, arbitrary tools and
+client configuration. Never attach to an unrestricted coding agent, shared
+client or untrusted plugin. If these conditions are missing, stay with manual
+packets. The socket permissions restrict other accounts. They cannot verify
+which process under your account connected. There is no recipient authentication.
+
+Use one private, unsynced directory and one fresh endpoint per client. Run
+the owner terminal independently. Verify the process, destination, consent
+and preview for each release. Treat all suggested labels and text as untrusted.
+Time and prompts may reveal whether evidence exists. The host may log approved
+results. A copied answer cannot be revoked. Close the terminal session with
+Ctrl-C when finished. Restart both sides for a new session. After a timeout
+or disconnect check history locally before retrying any save.
+
+The optional SDK belongs only in the trusted adapter environment. The core
+engine requires no SDK. The synthetic harness supplies scripted decisions only
+for its disposable vault. Never use scripted approvals for owner data.

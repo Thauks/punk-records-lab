@@ -265,6 +265,20 @@ def execute(args) -> None:
     ):
         show("Policy freshness unknown. Reconcile before writing or sharing.")
         raise Denied
+    if action == "assist":
+        from .bridge import serve
+
+        v.require_review()
+        dest = ask("One destination for this trusted client")
+        show(
+            "Synthetic session. Identity unverified. Use a private terminal. Ctrl-C stops."
+        )
+        show(
+            "Requests are untrusted. Review every new scope. Refresh owner backup after use."
+        )
+        serve(v, args.endpoint, dest, ask)
+        show("Session closed. Check history before retrying any interrupted save.")
+        return
     if action == "rotate":
         new_path, new_state = (
             Path(ask("New vault path")),
@@ -389,6 +403,7 @@ def parser():
         "reconcile",
     ]:
         subs.add_parser(action)
+    subs.add_parser("assist").add_argument("endpoint", type=Path)
     subs.add_parser("obsidian").add_argument("mode", choices=["export", "review"])
     subs.add_parser("sync").add_argument("mode", choices=["fetch", "push"])
     return p
