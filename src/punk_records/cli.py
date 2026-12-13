@@ -151,14 +151,16 @@ def notes(v: Vault, mode: str) -> None:
                 "Related history or permissions changed. Preserve your file, compare history and review a fresh export in a new directory."
             )
             raise
-        for a, (_, body) in changes.items():
-            show(a, ascii(body))
+        for pos, (path, body) in enumerate(changes.values(), 1):
+            show(pos, ascii(path.name), ascii(body))
+        if len({body for _, body in changes.values()}) < len(changes):
+            show("Identical content in distinct files. Each requires review.")
         if not changes:
             show("No changes")
             return
-        if len(changes) > 1:
-            raise Conflict
-        a = next(iter(changes))
+        choice = int(ask("Review one file by number")) if len(changes) > 1 else 1
+        check(1 <= choice <= len(changes))
+        a = list(changes)[choice - 1]
         p = w.proposal(a, ask("Effective UTC"))
         if p.parent:
             show("Original", ascii(v.rows[p.parent].value))
