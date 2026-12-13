@@ -24,6 +24,7 @@ class Recall(Strict):
     @model_validator(mode="after")
     def validate_scope(self):
         check(bool(self.subject.strip() and self.question.strip()))
+        check(self.subject.isprintable() and self.question.isprintable())
         screen(self.subject)
         screen(self.question)
         check((self.effective is None) == (self.known is None))
@@ -94,31 +95,41 @@ class Session:
         choices = idx.by_predicate(request.predicate)
         if not choices or len(choices) >= 50:
             raise Denied
-        scope = request.model_dump_json()
+        header = (
+            f"Request from {self.destination!a} for {request.subject!a}\n"
+            f"{request.question!a} · field {request.predicate}"
+        )
+        sources = [v.rows[v.rows[i].source_id].value for i, _ in choices]
+        labels = [
+            ascii(x[:160]) + (" [truncated]" if len(x) > 160 else "") for x in sources
+        ]
+        choice = 1
         if len(choices) > 1:
-            options = [
-                (i + 1, v.rows[row].subject, v.rows[v.rows[row].source_id].value[:160])
-                for i, (row, _) in enumerate(choices)
-            ]
+            options = "\n".join(f"{n}. {label}" for n, label in enumerate(labels, 1))
             choice = int(
-                self.review(f"Select one source for {scope!a} or cancel {options!a}")
+                self.review(
+                    f"{header}\nPrivate sources\n{options}\nSelect one number or cancel"
+                )
             )
             check(1 <= choice <= len(choices))
-        else:
-            choice = 1
+            if labels.count(labels[choice - 1]) != 1:
+                raise Denied
         record = choices[choice - 1][0]
         q = "#" + record
         packet = idx.packet(q, 1024)
         if not packet:
             raise Denied
         result = self.response(request, packet)
-        row = v.rows[record]
-        source = v.rows[row.source_id].value
-        decision = self.review(
-            f"Private source {source[:500]!a} · {row.subject} · {row.predicate}\n"
-            f"Untrusted request. Check team, question and recipient. Release {encode(result).decode()}\n"
-            "Type once or repeat (identical request for 120 seconds), otherwise cancel"
+        prompt = (
+            f"{header}\nPrivate source {labels[choice - 1]}\n"
+            f"Answer {result['evidence'][0]['text']!a}\n"
+            f"Effective {packet.effective} · known {packet.known}\n"
+            "Check recipient, subject and question. Type details for exact output, "
+            "once or repeat (identical request for 120 seconds), otherwise cancel"
         )
+        decision = self.review(prompt)
+        if decision == "details":
+            decision = self.review(f"{encode(result).decode()}\n{prompt}")
         if decision not in ("once", "repeat"):
             raise Denied
         approve(

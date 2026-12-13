@@ -191,3 +191,71 @@ def test_correction_retains_end_and_rechecks_timeout(tmp_path):
         )
     finally:
         s.close()
+
+
+@pytest.mark.parametrize("same_source", [True, False])
+def test_owner_selects_source_without_ids(tmp_path, same_source):
+    from punk_records.edit import Proposal, permissions
+    from punk_records.model import uid
+    from punk_records.query import trace
+
+    v = Vault.create(tmp_path / "data", tmp_path / "owner")
+    for number in range(2):
+        source = "Blue calendar" if same_source or number == 0 else "Green calendar"
+        i = Proposal(
+            v.head, uid(), "meeting_day", "fact", "Monday", at("06-01"), source
+        ).accept(v, lambda: at("06-01"))
+        v.append([permissions(v, i, ["assistant-demo"], lambda: at("06-02"))], v.head)
+
+    def review(prompt):
+        if "Select one number" in prompt:
+            return next(
+                line.split(".")[0]
+                for line in prompt.splitlines()
+                if "Blue calendar" in line
+            )
+        if '"evidence"' not in prompt:
+            assert "Blue calendar" in prompt and "Monday" in prompt
+            return "details"
+        return "once"
+
+    s = Session(v, "assistant-demo", review, at)
+    try:
+        if same_source:
+            with pytest.raises(Denied):
+                s.recall(request())
+            assert v.receipt_inventory()[0] == 0
+        else:
+            result = s.recall(request())
+            receipt = trace(v, result["evidence"][0]["cite"])
+            assert v.rows[receipt[-1][0][1]].value == "Blue calendar"
+            assert "calendar" not in str(result)
+    finally:
+        s.close()
+
+
+def test_local_review_cannot_be_skipped(owner, tmp_path):
+    import shutil
+
+    bundle = tmp_path / "bundle"
+    owner.backup(bundle)
+    profile = tmp_path / "copy"
+    shutil.copytree(owner.state, profile)
+    recovered = Vault.restore(tmp_path / "restored", profile, str(bundle))
+    with pytest.raises(Denied):
+        Session(recovered, "assistant-demo", lambda _: "repeat", at)
+
+    def changed(prompt):
+        owner.append(
+            [policy(21, stamp=at("06-06")).model_copy(update={"id": ident(777)})],
+            owner.head,
+        )
+        return "once"
+
+    session = Session(owner, "assistant-demo", changed, at)
+    try:
+        with pytest.raises(Conflict):
+            session.recall(request())
+        assert owner.receipt_inventory()[0] == 0
+    finally:
+        session.close()
