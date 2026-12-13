@@ -6,6 +6,7 @@ import re
 import sqlite3
 from dataclasses import dataclass
 from decimal import Decimal
+from itertools import islice
 
 from .model import Record, check, instant, now, resolve, uid
 from .vault import Vault, atomic, private
@@ -147,6 +148,10 @@ class Index:
         ).fetchall()
 
     def search(self, q: str) -> list[tuple[str, str]]:
+        return list(islice(self.candidates(q), 50))
+
+    def candidates(self, q: str):
+        """Stream one stable ranking in pages with bounded application work."""
         check(self.view and len(q) <= 512)
         if q.startswith("#"):
             return self.db.execute(
@@ -158,11 +163,21 @@ class Index:
         if not terms or len(terms) > 16:
             return []
         match = " AND ".join('"' + word + '"' for word in terms)
-        return self.db.execute(
+        cursor = self.db.execute(
             """SELECT v.id,v.body FROM terms JOIN visible v ON v.rowid=terms.rowid
-        WHERE terms MATCH ? ORDER BY bm25(terms),v.id LIMIT 50""",
+        WHERE terms MATCH ? ORDER BY bm25(terms),v.id LIMIT 251""",
             (match,),
-        ).fetchall() or self.by_predicate(q)
+        )
+        first = cursor.fetchmany(50)
+        if not first:
+            return self.by_predicate(q)
+        return self.pages(first, cursor)
+
+    @staticmethod
+    def pages(page, cursor):
+        while page:
+            yield from page
+            page = cursor.fetchmany(50)
 
     def packet(self, q: str, budget: int = 512, alias=None) -> Packet | None:
         check(0 < budget <= 65536)
@@ -170,16 +185,22 @@ class Index:
         refs = []
         seen: set[str] = set()
         bodies: set[str] = set()
-        for i, body in self.search(q):
+        self.scan_limited = False
+        for pos, (i, body) in enumerate(self.candidates(q)):
+            if pos == 250:
+                self.scan_limited = True
+                break
+            if len(body) > budget:
+                continue
             if i in seen:
                 continue
             seen.add(i)
             if body in bodies:
                 raise AmbiguousEvidence
-            bodies.add(body)
             cite = alias(i) if alias else uid()
             candidate = [*claims, {"text": body, "cite": cite}]
             if len(encode({"evidence": candidate})) <= budget:
+                bodies.add(body)
                 claims = candidate
                 refs.append((cite, i))
         if not refs:
