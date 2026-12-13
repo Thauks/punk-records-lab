@@ -21,3 +21,6 @@ markers = ["privacy", "recovery"]
 
 [tool.ruff]
 target-version = "py312"
+
+[tool.ruff.lint]
+extend-select = ["B", "BLE", "PIE", "SIM", "UP", "RUF100"]
