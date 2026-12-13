@@ -349,3 +349,34 @@ def test_access_review_does_not_follow_a_changed_head(owner):
         assert not Policy(owner.rows).grant(saved, "orbit")
     finally:
         s.close()
+
+
+@pytest.mark.parametrize("count", [49, 50])
+def test_bridge_picker_boundary(tmp_path, capsys, count):
+    from punk_records.bridge import UNAVAILABLE, dispatch
+    from punk_records.fixture import fact
+    from punk_records.query import encode
+
+    v = Vault.create(tmp_path / "data", tmp_path / "owner")
+    source, grant = sample()[:2]
+    rows = [
+        fact(300 + i, f"Day {i}", subject=ident(200 + i), policy_id=grant.id)
+        for i in range(count)
+    ]
+    v.append([source, grant, *rows], v.head)
+    answers = iter(["1", "once"] if count == 49 else [])
+    session = Session(v, "assistant-demo", lambda _: next(answers), at)
+    try:
+        raw = encode({"name": "punk_recall", "arguments": request().model_dump()})
+        reply = dispatch(session, raw)
+        output = capsys.readouterr()
+        assert not output.out
+        if count == 49:
+            assert reply["evidence"][0]["text"] == "Day 0"
+            assert not output.err
+        else:
+            assert reply == UNAVAILABLE
+            assert "history" in output.err and "Day" not in output.err
+            assert v.receipt_inventory()[0] == 0
+    finally:
+        session.close()

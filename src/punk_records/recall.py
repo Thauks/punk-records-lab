@@ -17,6 +17,10 @@ Label = Annotated[str, Field(min_length=1, max_length=160)]
 Review = Callable[[str], str]
 
 
+class PickerFull(Denied):
+    """The bounded picker cannot guarantee a complete list."""
+
+
 def preview(text: str) -> str:
     return ascii(text[:160]) + (" [truncated]" if len(text) > 160 else "")
 
@@ -100,7 +104,9 @@ class Session:
         v.guard(idx.head)
         idx.select(self.destination, request.effective, request.known)
         choices = idx.by_predicate(request.predicate)
-        if not choices or len(choices) >= idx.PICK_LIMIT:
+        if len(choices) >= idx.PICK_LIMIT:
+            raise PickerFull
+        if not choices:
             raise Denied
         header = (
             f"Request from {self.destination!a} for {request.subject!a}\n"
