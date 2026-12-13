@@ -8,4 +8,4 @@
    beyond calendar questions. Measure any proposed optimization against the
    existing depth benchmark. Validate host isolation and human handoffs before
    extending the optional bridge.
-4. Resolve licensing and release criteria with the owner before distribution.
+4. Confirm release criteria with the owner before distribution.

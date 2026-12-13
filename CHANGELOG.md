@@ -1,5 +1,6 @@
 # Unreleased
 
+- Adopt the [Apache License 2.0](LICENSE) and include it in Python distributions.
 - Distinguish similar choices in private recall and explain the 50-match limit locally.
 - Show the latest local grants alongside each fact in owner history.
 - Preserve bounded corrections and require contemporaneous source evidence.
