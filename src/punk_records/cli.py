@@ -102,6 +102,7 @@ def query(v: Vault, idx: Index, release: bool) -> None:
     confirm("Release these exact bytes to stdout")
     sys.stdout.buffer.write(approve(v, idx, pkt, q, budget, e, k, dest))
     sys.stdout.flush()
+    show("New receipt state. Refresh your protected owner backup.")
 
 
 def review_interval(p: Proposal) -> Proposal:
@@ -203,6 +204,7 @@ def execute(args) -> None:
     if action == "restore":
         v = Vault.restore(path, state, remote())
         show("Restore verified", v.head, len(v.rows), "records")
+        show(v.coverage())
         return
     try:
         v = Vault(path, state).open()
@@ -231,9 +233,11 @@ def execute(args) -> None:
         )
     elif action == "verify":
         show("Verified", v.head, len(v.rows), "records")
+        show(v.coverage())
     elif action == "backup":
         v.backup(Path(ask("New bundle path")))
         show("Bundle created", v.head)
+        show(v.coverage())
     elif action == "sync":
         target = remote()
         if args.mode == "push":
@@ -246,7 +250,14 @@ def execute(args) -> None:
     elif action == "obsidian":
         notes(v, args.mode)
     elif action == "trace":
-        receipt = trace(v, ask("Citation"))
+        try:
+            receipt = trace(v, ask("Citation"))
+        except FileNotFoundError:
+            show(
+                "Citation absent from this owner copy. Check the alias and its backup date."
+            )
+            show(v.coverage())
+            raise
         show(json.dumps(receipt))
         for _, source, _ in receipt[-1]:
             show(ascii(v.rows[source].value))
