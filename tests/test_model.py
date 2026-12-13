@@ -62,3 +62,23 @@ def test_time():
         fact(31, None, supersedes=ident(2), status="withdrawn", recorded_at=at())
     )
     assert not answer(at(), at())
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"schema_version": 2},
+        {"recorded_at": "2026-06-06"},
+        {"valid_until": at("04-01")},
+        {"source_id": None},
+        {"value": "a" * 196609},
+        {"value": "AGE-SECRET-KEY-FAKE"},
+        {"assertion": "model"},
+        {"grants": [{"destination": "test"}]},
+        {"kind": "invalid"},
+    ],
+)
+def test_reject_record(fields):
+    obj = sample()[2].model_dump(mode="json")
+    with pytest.raises(ValueError):
+        Record.parse(json.dumps(obj | fields))

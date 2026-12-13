@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 
 from .edit import Proposal, correction
-from .model import check, loads, uid
+from .model import check, loads, screen, uid
 from .query import Policy, encode
 from .vault import Conflict, Vault, atomic, digest, private, safe, separate
 
@@ -12,6 +12,7 @@ MAX = 256 * 1024
 
 
 def plain(value: str) -> None:
+    screen(value)
     check(0 < len(value.encode()) <= MAX - 512)
     check(
         not re.search(

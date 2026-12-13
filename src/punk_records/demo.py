@@ -42,11 +42,16 @@ def demo() -> None:
         idx.select(dest)
         check(not idx.packet("rehearsal") and not idx.packet("why"))
         print("Reason withheld. Insufficient approved evidence.")
-        q = "#" + ident(2)
-        pkt = idx.packet(q)
-        print(approve(v, idx, pkt, q, 512, at(), at(), dest).decode())
-        check(trace(v, pkt.refs[0][0])[-1][0][1] == ident(20))
-        print("Citation verified against local source and signed revision.")
+        citations = {}
+        for record, stamp in [(ident(1), at("06-02")), (ident(2), at())]:
+            idx.select(dest, stamp, stamp)
+            q = "#" + record
+            pkt = idx.packet(q)
+            print(approve(v, idx, pkt, q, 512, stamp, stamp, dest).decode())
+            citations[pkt.refs[0][0]] = [record, ident(20), v.revisions[record]]
+        for alias, expected in citations.items():
+            check(trace(v, alias)[-1] == [expected])
+        print("Both citations verified against local evidence and signed revisions.")
         idx.close()
         view = Workspace(v, root / "notes")
         view.export(view.plan())
@@ -76,4 +81,6 @@ def demo() -> None:
             root / "fresh", root / "recovery", str(root / "backup")
         )
         check(restored.rows == v.rows and answers(v) == answers(restored))
+        for alias, expected in citations.items():
+            check(trace(restored, alias)[-1] == [expected])
         print("Restore verified. All", len(v.rows), "records and three answers match.")

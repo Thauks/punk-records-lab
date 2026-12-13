@@ -1,2 +1,13 @@
-# Decisions
-Use an offline byte tokenizer for exact, conservative packet budgets and JSON scalar YAML properties to minimize parser surface. See docs/decisions/001.md.
+# Decision index
+
+See [decision 001](../docs/decisions/001.md) and the [format overview](../docs/architecture.md).
+
+- Bare signed trees avoid staging plaintext. Rechecking all history increases cold cost.
+- A full in-memory projection prevents hidden text influencing rank. Rebuild on
+  time interval or destination changes. Defer vectors until harder labels justify them.
+- Per-record replacement grants make corrections private by default. Explicit
+  re-export adds a step while keeping plaintext under owner control.
+- UTF-8 bytes and fixed YAML strings avoid tokenizer downloads and a general
+  YAML loader. This sacrifices context utilization and rich Markdown imports.
+- Use disposable keys in a private directory for synthetic testing. Real custody,
+  filesystem isolation and remote recovery require independent evaluation.

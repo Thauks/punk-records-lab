@@ -124,3 +124,39 @@ def test_unknown_date_and_conflict():
     idx = index(sample() + [fact(33, "Friday")])
     idx.select("assistant-demo")
     assert (ident(90), "meeting_day") in idx.conflicts and not idx.packet("Thursday")
+
+
+def test_changed_release(tmp_path):
+    from punk_records.vault import Conflict
+
+    v = Vault.create(tmp_path / "data", tmp_path / "keys")
+    v.append(sample(), v.head)
+    idx = Index(v.rows, v.head, v.revisions, at)
+    idx.select("assistant-demo")
+    pkt = idx.packet("Thursday")
+
+    def release(dest):
+        return approve(v, idx, pkt, "Thursday", 512, None, None, dest)
+
+    with pytest.raises(ValueError):
+        release("second")
+    release("assistant-demo")
+    with pytest.raises(ValueError):
+        release("assistant-demo")
+    v.append([policy(50, stamp=at()).model_copy(update={"subject": ident(21)})], v.head)
+    with pytest.raises(Conflict):
+        release("assistant-demo")
+
+
+def test_memory_only(monkeypatch):
+    import subprocess
+
+    idx = index(sample())
+    assert idx.db.execute("PRAGMA temp_store").fetchone() == (2,)
+    assert all(not row[2] for row in idx.db.execute("PRAGMA database_list"))
+    monkeypatch.setattr(
+        subprocess, "run", lambda *a, **kw: pytest.fail("unexpected process")
+    )
+    for _ in range(50):
+        idx.select("assistant-demo")
+        assert idx.packet("Thursday")
