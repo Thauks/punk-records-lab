@@ -88,3 +88,12 @@ If a save is interrupted, check local history before trying again. Refresh
 the [protected backup](owner-guide.md#recover-and-synchronize) after changes
 or new receipts. Review is still required on a separate device and with human
 recipients before recommending personal use.
+
+## When two sources match
+
+Choose by the numbered, private source description. The assistant never sees
+the list. A shortened description is marked as truncated. If the chosen label
+is indistinguishable from another, the bridge withholds the answer. Use local
+history to verify the source and the manual workflow if needed. Type `details`
+at review to inspect the complete outgoing scope and cited evidence before
+deciding. Do not approve a label you cannot match to the source.

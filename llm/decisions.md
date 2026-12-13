@@ -26,3 +26,6 @@ See [decision 001](../docs/decisions/001.md) and the [format overview](../docs/a
 
 - [Conversational access](../docs/decisions/002.md) limits in-memory reuse
   to one exact approved answer. Scope stays outside the receipt format.
+
+- Show private source labels for local disambiguation. Decline duplicate
+  labels, keep exact output inspectable and recheck approval after review.
