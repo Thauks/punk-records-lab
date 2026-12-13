@@ -161,3 +161,31 @@ def test_independent_drafts(view):
     (w.inbox / "a.md").rename(w.inbox / "renamed.md")
     assert not Workspace(view.v, view.root).review()
     assert len([r for r in view.v.rows.values() if r.predicate == "inbox"]) == 2
+
+
+def test_reuse_name_after_inbox_rename(view):
+    original = view.inbox / "a.md"
+    original.write_text("Accepted")
+    key = next(iter(view.review()))
+    view.accept(key, view.proposal(key, at()), at)
+    head = view.v.head
+    renamed = original.rename(view.inbox / "b.md")
+    assert not Workspace(view.v, view.root).review()
+    original.write_text("New draft")
+    reopened = Workspace(view.v, view.root)
+    assert list(reopened.review().values()) == [(original, "New draft")]
+    assert renamed.read_text() == "Accepted"
+    assert view.v.head == head
+
+
+def test_ambiguous_rename_preserves_baseline(view):
+    original = view.inbox / "a.md"
+    original.write_text("Accepted")
+    key = next(iter(view.review()))
+    view.accept(key, view.proposal(key, at()), at)
+    before = view.file.read_bytes()
+    original.rename(view.inbox / "b.md")
+    (view.inbox / "c.md").write_text("Accepted")
+    with pytest.raises(Conflict):
+        view.review()
+    assert view.file.read_bytes() == before
