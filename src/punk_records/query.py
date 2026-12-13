@@ -6,7 +6,7 @@ import re
 import sqlite3
 from dataclasses import dataclass
 from decimal import Decimal
-from itertools import islice
+from itertools import chain, islice
 
 from .model import Record, check, instant, now, resolve, uid
 from .vault import Vault, atomic, digest, private
@@ -82,9 +82,12 @@ class Packet:
 
 
 class Index:
+    PICK_LIMIT = 50
+
     def __init__(
         self, rows: dict[str, Record], head: str, revisions: dict[str, str], clock=now
     ):
+        check(rows.keys() <= revisions.keys())
         self.rows, self.head, self.clock = rows, head, clock
         self.policy = Policy(rows)
         self.boundaries = sorted(
@@ -98,29 +101,10 @@ class Index:
         self.db = sqlite3.connect(":memory:")
         self.db.executescript("""
         PRAGMA temp_store=MEMORY;
-        CREATE TABLE records(id TEXT PRIMARY KEY,subject,predicate,recorded,source,policy,parent,revision);
-        CREATE INDEX by_predicate ON records(predicate,subject);
-        CREATE INDEX history ON records(subject,predicate,recorded);
-        CREATE INDEX lineage ON records(parent);
-        CREATE TABLE visible(id TEXT PRIMARY KEY,body TEXT);
+        CREATE TABLE visible(id TEXT PRIMARY KEY,body TEXT,predicate TEXT,subject TEXT);
+        CREATE INDEX by_predicate ON visible(predicate,subject,id);
         CREATE VIRTUAL TABLE terms USING fts5(body);
         """)
-        self.db.executemany(
-            "INSERT INTO records VALUES(?,?,?,?,?,?,?,?)",
-            (
-                (
-                    r.id,
-                    r.subject,
-                    r.predicate,
-                    r.recorded_at,
-                    r.source_id,
-                    r.policy_id,
-                    r.supersedes,
-                    revisions[r.id],
-                )
-                for r in rows.values()
-            ),
-        )
         self.view = None
 
     def close(self) -> None:
@@ -128,42 +112,47 @@ class Index:
         self.rows = {}
         self.policy = None
 
-    def select(self, dest: str, e: str | None = None, k: str | None = None) -> None:
-        self.requested = (e, k)
-        stamp = self.clock()
-        e, k = instant(e or stamp), instant(k or stamp)
-        self.effective, self.known = e, k
-        key = (
+    def _view_key(self, dest: str, effective: str, known: str) -> tuple[str, int, int]:
+        return (
             dest,
-            bisect.bisect(self.boundaries, e),
-            bisect.bisect(self.boundaries, k),
+            bisect.bisect(self.boundaries, effective),
+            bisect.bisect(self.boundaries, known),
         )
-        if key == self.view:
-            return
-        self.view = None
+
+    def select(self, dest: str, e: str | None = None, k: str | None = None) -> None:
+        # A failed switch must not leave the previous view usable.
+        previous, self.view = self.view, None
+        stamp = self.clock()
+        self.effective, self.known = instant(e or stamp), instant(k or stamp)
+        self.requested = (e, k)
+        key = self._view_key(dest, self.effective, self.known)
+        if key != previous:
+            self._project(dest)
+        self.view = key
+
+    def _project(self, dest: str) -> None:
         self.db.executescript("DELETE FROM visible;DELETE FROM terms;")
-        groups = resolve(self.rows, e, k)
+        groups = resolve(self.rows, self.effective, self.known)
         self.conflicts = [key for key, group in groups.items() if len(group) > 1]
         winners = {group[0].id for group in groups.values() if len(group) == 1}
         self.db.executemany(
-            "INSERT INTO visible VALUES(?,?)",
+            "INSERT INTO visible VALUES(?,?,?,?)",
             (
-                (i, body)
+                (i, body, self.rows[i].predicate, self.rows[i].subject)
                 for i in sorted(winners)
                 if (body := self.policy.project(self.rows[i], dest, winners))
                 is not None
             ),
         )
         self.db.execute("INSERT INTO terms(rowid,body) SELECT rowid,body FROM visible")
-        self.view = key
 
     def by_predicate(self, text: str) -> list[tuple[str, str]]:
         """Local picker over the current eligible view. Never export labels."""
         check(self.view and len(text) <= 512)
         key = "_".join(text.strip().lower().split())
         return self.db.execute(
-            "SELECT v.id,v.body FROM records r JOIN visible v ON r.id=v.id WHERE r.predicate=? ORDER BY r.subject,v.id LIMIT 50",
-            (key,),
+            "SELECT id,body FROM visible WHERE predicate=? ORDER BY subject,id LIMIT ?",
+            (key, self.PICK_LIMIT),
         ).fetchall()
 
     def search(self, q: str) -> list[tuple[str, str]]:
@@ -180,7 +169,7 @@ class Index:
         check(self.view and len(q) <= 512)
         if q.startswith("#"):
             return self.db.execute(
-                "SELECT * FROM visible WHERE id=?", (q[1:],)
+                "SELECT id,body FROM visible WHERE id=?", (q[1:],)
             ).fetchall()
         if q.startswith("@"):
             return self.predicate_hits(q[1:], require_unique)
@@ -193,16 +182,10 @@ class Index:
         WHERE terms MATCH ? ORDER BY bm25(terms),v.id LIMIT 251""",
             (match,),
         )
-        first = cursor.fetchmany(50)
-        if not first:
+        first = cursor.fetchone()
+        if first is None:
             return self.predicate_hits(predicate_for(q), require_unique)
-        return self.pages(first, cursor)
-
-    @staticmethod
-    def pages(page, cursor):
-        while page:
-            yield from page
-            page = cursor.fetchmany(50)
+        return chain((first,), cursor)
 
     def packet(self, q: str, budget: int = 512, alias=None) -> Packet | None:
         check(0 < budget <= 65536)
@@ -240,6 +223,24 @@ class Index:
             self.requested,
         )
 
+    def revalidate(
+        self, v: Vault, preview: Packet, q: str, budget: int, destination: str
+    ) -> None:
+        """Under the owner lock, rebuild exactly the packet approved for this scope."""
+        v.require_review()
+        v.guard(preview.head)
+        check(self.head == preview.head)
+        check(preview.destination == destination and destination != "obsidian")
+        self.select(destination, *preview.requested)
+        check(
+            self.view == self._view_key(destination, preview.effective, preview.known)
+        )
+        self.effective, self.known = preview.effective, preview.known
+        aliases = {i: cite for cite, i in preview.refs}
+        check(all(re.fullmatch("[0-9a-f-]{36}", a) for a in aliases.values()))
+        check(len(set(aliases.values())) == len(preview.refs))
+        check(self.packet(q, budget, lambda i: aliases.get(i) or uid()) == preview)
+
 
 def approve(
     v: Vault,
@@ -251,26 +252,9 @@ def approve(
     k: str | None,
     destination: str,
 ) -> bytes:
-    v.require_review()
     with v.locked():
-        v.guard(preview.head)
-        check(preview.destination == destination and destination != "obsidian")
-        check((e, k) == preview.requested and index.head == preview.head)
-        index.select(destination, e, k)
-        # Re-evaluate current defaults, preserving the original preview instants.
-        check(
-            index.view[1:]
-            == (
-                bisect.bisect(index.boundaries, preview.effective),
-                bisect.bisect(index.boundaries, preview.known),
-            )
-        )
-        index.effective, index.known = preview.effective, preview.known
-        # Rebuild using the preview aliases, including when earlier hits were oversized.
-        mapping = {i: cite for cite, i in preview.refs}
-        check(all(re.fullmatch("[0-9a-f-]{36}", a) for a, _ in preview.refs))
-        check(index.packet(q, budget, lambda i: mapping.get(i, uid())) == preview)
-        check(len({a for a, _ in preview.refs}) == len(preview.refs))
+        check((e, k) == preview.requested)
+        index.revalidate(v, preview, q, budget, destination)
         for alias, i in preview.refs:
             check(not (v.state / (alias + ".age")).exists())
             r = v.rows[i]

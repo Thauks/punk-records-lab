@@ -274,7 +274,6 @@ def test_receipt_coverage(tmp_path):
     assert "incomplete" in other.coverage()
 
 
-@pytest.mark.privacy
 def test_conversational_fallback_stays_in_view():
     from punk_records.query import predicate_for
 
@@ -289,5 +288,24 @@ def test_conversational_fallback_stays_in_view():
         assert predicate_for("Project status?") == "project_status"
         idx.select("other")
         assert not idx.search("which weekday")
+    finally:
+        idx.close()
+
+
+def test_invalid_clock_discards_previous_selection():
+    idx = index(sample())
+    try:
+        idx.select("assistant-demo")
+        assert idx.search("Thursday")
+        with pytest.raises(ValueError):
+            idx.select("other", "not a date")
+        with pytest.raises(ValueError):
+            idx.search("Thursday")
+        with pytest.raises(ValueError):
+            idx.by_predicate("meeting day")
+        idx.select("other")
+        assert not idx.packet("Thursday")
+        idx.select("assistant-demo")
+        assert idx.search("Thursday") == [(ident(2), "Thursday")]
     finally:
         idx.close()
