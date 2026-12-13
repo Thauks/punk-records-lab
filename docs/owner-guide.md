@@ -46,8 +46,9 @@ Corrections inherit the original exclusive end. During CLI or Markdown review, l
 
 Enter `@meeting day` to pick an eligible subject locally by number. The picker
 shows up to 50 matches. Only the approved value and citation go into the packet.
-Plain terms search values first and fall back to an exact predicate with spaces
-normalized to underscores. This does not interpret arbitrary questions.
+Literal text takes priority. A small set of calendar questions such as “When
+do we meet?” falls back to meeting_day. Other terms fall back to the matching
+field with spaces normalized to underscores. Extra qualifiers are preserved.
 
 Identical approved values across distinct records require separate scoped
 exports. Use `@predicate` and choose the subject or specify its exact record.
@@ -161,10 +162,3 @@ data. Keep the local marker under the same trusted custody as the checkout.
 
 See [architecture](./architecture.md), [skill](../skills/punk-records/SKILL.md),
 [contributing](../CONTRIBUTING.md) and [roadmap](./roadmap.md).
-
-### Plain questions
-
-Try “When do we meet?” or “Which weekday?” in search. Literal text still
-wins. A small set of exact calendar phrases falls back to the meeting day
-field. Use `@meeting day` to select the field directly and choose a calendar
-when several match. Extra qualifiers are never silently removed.

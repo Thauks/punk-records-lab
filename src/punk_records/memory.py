@@ -34,12 +34,11 @@ def propose(session: Session, request: Memory) -> dict[str, str]:
     source = f"Reviewed assistant suggestion for {request.subject}"
     description = "New independent subject"
     if request.replaces:
-        packet = session.current()
-        alias, record = packet.refs[0]
+        approval = session.current()
+        alias, record = approval.packet.refs[0]
         row = v.rows[record]
         check(
-            session.last
-            and session.last[0].subject == request.subject
+            approval.request.subject == request.subject
             and row.predicate == request.predicate
             and alias == request.replaces
             and session.index.policy.grant(row, session.destination).transform

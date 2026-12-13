@@ -2,6 +2,7 @@
 
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Annotated
 
 from pydantic import Field, model_validator
@@ -10,6 +11,8 @@ from .model import Name, Strict, Time, check, loads, now, screen
 from .query import Index, Packet, approve, encode
 from .vault import Denied, Vault
 
+ANSWER_BYTES = 1024
+REPEAT_SECONDS = 120
 Label = Annotated[str, Field(min_length=1, max_length=160)]
 Review = Callable[[str], str]
 
@@ -31,6 +34,14 @@ class Recall(Strict):
         return self
 
 
+@dataclass(frozen=True)
+class Approval:
+    request: Recall
+    packet: Packet
+    deadline: float
+    repeat: bool
+
+
 class Session:
     def __init__(
         self,
@@ -45,31 +56,23 @@ class Session:
         self.vault, self.destination, self.review = vault, destination, review
         self.clock, self.timer = clock, timer
         self.index = Index(vault.rows, vault.head, vault.revisions, clock)
-        self.last: tuple[Recall, Packet, float] | None = None
-        self.repeat = False
+        self.last: Approval | None = None
 
     def close(self) -> None:
         self.last = None
         self.index.close()
 
-    def current(self) -> Packet:
-        """Recheck head, time boundaries and winner before using an old alias."""
-        if not self.last:
+    def current(self) -> Approval:
+        last = self.last
+        if not last:
             raise Denied
-        request, packet, deadline = self.last
-        v, idx = self.vault, self.index
-        with v.locked():
-            v.require_review()
-            v.guard(packet.head)
-            check(self.timer() < deadline)
-            idx.select(self.destination, request.effective, request.known)
-            view = idx.view
-            idx.select(self.destination, packet.effective, packet.known)
-            check(view == idx.view)
-            alias, record = packet.refs[0]
-            fresh = idx.packet("#" + record, 1024, lambda _: alias)
-            check(fresh is not None and fresh.data == packet.data)
-        return packet
+        with self.vault.locked():
+            check(self.timer() < last.deadline)
+            record = last.packet.refs[0][1]
+            self.index.revalidate(
+                self.vault, last.packet, "#" + record, ANSWER_BYTES, self.destination
+            )
+        return last
 
     def response(self, request: Recall, packet: Packet) -> dict:
         return {
@@ -82,9 +85,9 @@ class Session:
         }
 
     def recall(self, request: Recall) -> dict:
-        if self.last and self.repeat and self.last[0] == request:
+        if self.last and self.last.repeat and self.last.request == request:
             try:
-                return self.response(request, self.current())
+                return self.response(request, self.current().packet)
             except ValueError:
                 self.last = None
         self.last = None
@@ -93,7 +96,7 @@ class Session:
         v.guard(idx.head)
         idx.select(self.destination, request.effective, request.known)
         choices = idx.by_predicate(request.predicate)
-        if not choices or len(choices) >= 50:
+        if not choices or len(choices) >= idx.PICK_LIMIT:
             raise Denied
         header = (
             f"Request from {self.destination!a} for {request.subject!a}\n"
@@ -116,7 +119,7 @@ class Session:
                 raise Denied
         record = choices[choice - 1][0]
         q = "#" + record
-        packet = idx.packet(q, 1024)
+        packet = idx.packet(q, ANSWER_BYTES)
         if not packet:
             raise Denied
         result = self.response(request, packet)
@@ -125,7 +128,7 @@ class Session:
             f"Answer {result['evidence'][0]['text']!a}\n"
             f"Effective {packet.effective} · known {packet.known}\n"
             "Check recipient, subject and question. Type details for exact output, "
-            "once or repeat (identical request for 120 seconds), otherwise cancel"
+            f"once or repeat (identical request for {REPEAT_SECONDS} seconds), otherwise cancel"
         )
         decision = self.review(prompt)
         if decision == "details":
@@ -133,8 +136,16 @@ class Session:
         if decision not in ("once", "repeat"):
             raise Denied
         approve(
-            v, idx, packet, q, 1024, request.effective, request.known, self.destination
+            v,
+            idx,
+            packet,
+            q,
+            ANSWER_BYTES,
+            request.effective,
+            request.known,
+            self.destination,
         )
-        self.last = (request, packet, self.timer() + 120)
-        self.repeat = decision == "repeat"
+        self.last = Approval(
+            request, packet, self.timer() + REPEAT_SECONDS, decision == "repeat"
+        )
         return result
