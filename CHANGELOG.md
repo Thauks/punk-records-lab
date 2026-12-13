@@ -1,3 +1,12 @@
+# Unreleased
+
+- Preserve bounded corrections and require contemporaneous source evidence.
+- Find approved values by predicate, disambiguate equal text and page through long results.
+- Review Inbox drafts individually and compare edits against relevant history.
+- Trace both clocks, check receipt coverage and reconcile restored permissions.
+- Support signer-free inspection and explicit owner handoff review.
+- Align the persisted schema and add history-depth and intent benchmarks.
+
 # v0.1.0 · Synthetic preview · 2026-12-13
 
 - Added an offline v1 Python CLI with signed encrypted Git storage, independent

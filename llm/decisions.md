@@ -11,3 +11,11 @@ See [decision 001](../docs/decisions/001.md) and the [format overview](../docs/a
   YAML loader. This sacrifices context utilization and rich Markdown imports.
 - Use disposable keys in a private directory for synthetic testing. Real custody,
   filesystem isolation and remote recovery require independent evaluation.
+
+- Retain the original end date and require source chronology. Never manufacture
+  dates for legacy receipts. Preserve time scope locally rather than adding it
+  to assistant output.
+- Require explicit disambiguation for equal values. Keep predicate selection
+  local, with bounded scanning for approved text. Test intent separately.
+- Distinguish checkpoint integrity, owner receipt coverage and local disclosure
+  review. See docs/decisions/001.md and SECURITY.md for trust assumptions.

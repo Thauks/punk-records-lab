@@ -193,3 +193,12 @@ Run `python -m benchmarks.intent` for the [small question set](results/intent.tx
 Exact predicate retrieval succeeded twice. Free-form paraphrase retrieval
 missed both times. The absent and restricted groups both abstained twice.
 These eight cases do not establish natural language accuracy.
+
+## Integrated recovery drill
+
+Run `python -m pytest -q tests/test_journey.py`. The simulated new operator
+identifies the team from local calendar evidence, retrieves two historical
+answers and checks a prior citation on an isolated restore. Two teams share
+the same day. The test checks permission reconciliation, a bounded edit
+after unrelated activity, separate destination grants and the 128-byte limit.
+This one-host exercise cannot validate independent humans or physical custody.

@@ -89,7 +89,7 @@ def query(v: Vault, idx: Index, release: bool) -> None:
         pkt = idx.packet(q, budget)
     except AmbiguousEvidence:
         show(
-            "Different records share this value. Use @predicate to select a subject or #record-uuid for separate releases."
+            "Multiple claims need disambiguation. Use @predicate to select a subject or #record-uuid for separate releases."
         )
         raise Conflict from None
     if idx.scan_limited:
