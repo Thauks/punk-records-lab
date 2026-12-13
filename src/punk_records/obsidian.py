@@ -56,7 +56,7 @@ class Workspace:
 
     def scan(self):
         found = {}
-        inbox = {}
+        drafts = {}
         for folder in (self.records, self.inbox):
             for path in safe(folder).iterdir():
                 check(
@@ -70,8 +70,7 @@ class Workspace:
                 if folder == self.inbox:
                     plain(text)
                     check(not text.startswith("---"))
-                    if digest(data) not in self.done:
-                        inbox[digest(data)] = (path, text)
+                    drafts[path.name] = (path, text)
                     continue
                 match = re.fullmatch(
                     r'---\nid: "([0-9a-f-]{36})"\n---\n(.*)\n', text, re.DOTALL
@@ -86,7 +85,7 @@ class Workspace:
                     body = body[: -len(suffix)]
                 plain(body)
                 found[alias] = (path, body, digest(data) != old)
-        return found, inbox
+        return found, drafts
 
     def plan(self):
         found, _ = self.scan()
@@ -162,12 +161,41 @@ class Workspace:
             ) or (row.kind == "policy" and row.subject == original.policy_id):
                 raise Conflict
 
+    def pending(self, drafts: dict) -> dict:
+        # Legacy digests lack file identity. Require explicit reconciliation.
+        legacy = {d for d in self.done if isinstance(d, str)}
+        known = {d[1]: d for d in self.done if isinstance(d, list)}
+        missing = [d for name, d in known.items() if name not in drafts]
+        result = {}
+        for name, (path, text) in sorted(drafts.items()):
+            content = digest(text.encode())
+            previous = known.get(name)
+            if previous is None:
+                matches = [d for d in missing if d[2] == content]
+                if matches:
+                    new_names = [
+                        n
+                        for n, (_, body) in drafts.items()
+                        if n not in known and digest(body.encode()) == content
+                    ]
+                    if len(matches) != 1 or len(new_names) != 1:
+                        raise Conflict
+                    previous = matches[0]
+            if content in legacy:
+                raise Conflict
+            if previous and previous[2] == content:
+                continue
+            # Pending handles are stable across repeated scans of the same proposal.
+            key = digest(encode([name, content]))
+            result[key] = (path, text)
+        return result
+
     def review(self):
         found, inbox = self.scan()
         changes = {a: (p, b) for a, (p, b, dirty) in found.items() if dirty}
         for alias in changes:
             self.check_base(alias)
-        return changes | inbox
+        return changes | self.pending(inbox)
 
     def proposal(self, a: str, effective: str) -> Proposal:
         _path, body = self.review()[a]
@@ -192,12 +220,7 @@ class Workspace:
     def accept(self, a: str, p: Proposal, clock) -> str:
         changes = self.review()
         path, body = changes[a]
-        check(
-            len(changes) == 1
-            and body == p.value
-            and p.imported
-            and p.head == self.v.head
-        )
+        check(body == p.value and p.imported and p.head == self.v.head)
         if a in self.notes:
             i, prev, _ = self.notes[a][:3]
             check(p.parent == i)
@@ -211,6 +234,13 @@ class Workspace:
                 raise Conflict
             atomic(path, original)
         else:
-            self.done.append(a)
+            existing = next(
+                (d for d in self.done if isinstance(d, list) and d[1] == path.name),
+                None,
+            )
+            if existing:
+                existing[2] = digest(body.encode())
+            else:
+                self.done.append([uid(), path.name, digest(body.encode())])
         self.save()
         return new
