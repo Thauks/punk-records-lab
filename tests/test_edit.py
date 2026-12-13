@@ -115,3 +115,32 @@ def test_correct_interval(view, monkeypatch):
     assert resolve(v.rows, at("06-09"), at())[key][0].value == "Friday"
     assert resolve(v.rows, at("06-09"), at("06-02"))[key][0].value == "Tuesday"
     assert key not in resolve(v.rows, at("06-10"), at())
+
+
+def test_unrelated_revision(view):
+    v = view.v
+    v.append([fact(89, "Blue", predicate="color")], v.head)
+    for refresh in (False, True):
+        w = Workspace(v, view.root)
+        assert not w.plan()
+        if refresh:
+            w.export({})
+        p = next(p for p in w.records.iterdir() if "Thursday" in p.read_text())
+        old = p.read_bytes()
+        p.write_bytes(old.replace(b"Thursday", b"Friday"))
+        assert len(Workspace(v, w.root).review()) == 1
+        assert b"Friday" in p.read_bytes()
+        p.write_bytes(old)
+
+
+def test_changed_permissions(view):
+    from punk_records.fixture import policy
+
+    v = view.v
+    v.append([policy(88, stamp=at()).model_copy(update={"subject": ident(21)})], v.head)
+    view.export(view.plan())
+    p = next(p for p in view.records.iterdir() if "Thursday" in p.read_text())
+    p.write_text(p.read_text().replace("Thursday", "Friday"))
+    with pytest.raises(Conflict):
+        Workspace(v, view.root).review()
+    assert "Friday" in p.read_text()
