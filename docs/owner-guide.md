@@ -97,3 +97,8 @@ Enter `@meeting day` to pick an eligible subject locally by number. The picker
 shows up to 50 matches. Only the approved value and citation go into the packet.
 Plain terms search values first and fall back to an exact predicate with spaces
 normalized to underscores. This does not interpret arbitrary questions.
+
+A clean refresh can update the workspace checkpoint without rewriting notes.
+Each note retains its original revision. Unrelated commits allow review.
+If related history or permissions changed, keep the dirty file private and
+compare it with owner history and a fresh view before proposing a correction.
