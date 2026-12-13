@@ -97,16 +97,24 @@ def query(v: Vault, idx: Index, release: bool) -> None:
     if not pkt:
         show("Insufficient approved evidence within budget.")
         return
-    purpose = ask("Local purpose for this handoff (never sent)")
-    check(0 < len(purpose.strip()) <= 160)
-    show("Owner review only. Intended purpose", ascii(purpose))
+    show("Owner only. Match each citation to its local subject and field.")
+    for cite, record_id in pkt.refs:
+        row = idx.rows[record_id]
+        show(cite, "Subject", row.subject, "Field", ascii(row.predicate))
+    subject = ask("Subject label for this release (local only)").strip()
+    check(0 < len(subject) <= 160)
+    question = ask("Specific question this evidence answers (local only)").strip()
+    check(0 < len(question) <= 160)
+    show("Owner review only. Subject", ascii(subject), "Question", ascii(question))
     show("Effective UTC", pkt.effective, "Known UTC", pkt.known)
     show("Destination", ascii(dest), "Preview", pkt.data.decode())
     show("SHA-256", digest(pkt.data))
     show(
-        "Recipient identity unverified. Check the destination and scope before copying."
+        "Recipient identity unverified. Share approved scope separately. Never copy the local preview."
     )
-    confirm("Approve this exact export to stdout")
+    confirm(
+        "Confirm the subject and question match every citation and approve this exact export to stdout"
+    )
     sys.stdout.buffer.write(approve(v, idx, pkt, q, budget, e, k, dest))
     sys.stdout.flush()
     show(

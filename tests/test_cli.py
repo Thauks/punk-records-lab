@@ -28,7 +28,17 @@ def test_owner(tmp_path, monkeypatch, capsys):
     assert not invoke("context", "agent", "", "", "Tuesday", "").out
     invoke("policy", i, "agent obsidian", "yes")
     pkt = json.loads(
-        invoke("context", "agent", "", "", "Tuesday", "", "Weekly planning", "yes").out
+        invoke(
+            "context",
+            "agent",
+            "",
+            "",
+            "Tuesday",
+            "",
+            "Weekly planning",
+            "Which day?",
+            "yes",
+        ).out
     )
     assert pkt["evidence"][0]["text"] == "Tuesday"
     assert "Synthetic source" in invoke("trace", pkt["evidence"][0]["cite"]).err
@@ -52,7 +62,9 @@ def test_handoff_distinguishes_delivery(tmp_path, monkeypatch, capsys):
     v.append([permissions(v, i, ["alpha", "beta"])], v.head)
 
     def handoff(dest):
-        inputs = iter([dest, "", "", "Friday", "", "Calendar planning", "yes"])
+        inputs = iter(
+            [dest, "", "", "Friday", "", "Calendar planning", "Which day?", "yes"]
+        )
         monkeypatch.setattr(cli, "ask", lambda _: next(inputs))
         idx = Index(v.rows, v.head, v.revisions)
         cli.query(v, idx, True)
@@ -67,6 +79,29 @@ def test_handoff_distinguishes_delivery(tmp_path, monkeypatch, capsys):
             and digest(capture.out.encode()) in capture.err
         )
         assert "Calendar planning" not in capture.out and name not in capture.out
+        for private in ("Which day?", v.rows[i].subject, "meeting_day"):
+            assert private in capture.err and private not in capture.out
     assert a.out != b.out
     v.append([permissions(v, i, ["beta"])], v.head)
     assert not handoff("alpha").out
+
+
+@pytest.mark.privacy
+@pytest.mark.parametrize("scope", [(" ",), ("Team A", " ")])
+def test_incomplete_handoff_writes_nothing(tmp_path, monkeypatch, capsys, scope):
+    from punk_records.fixture import at, sample
+    from punk_records.query import Index
+
+    v = Vault.create(tmp_path / "data", tmp_path / "keys")
+    v.append(sample(), v.head)
+    before = v.receipt_inventory()
+    inputs = iter(["assistant-demo", "", "", "Thursday", "", *scope])
+    monkeypatch.setattr(cli, "ask", lambda _: next(inputs))
+    idx = Index(v.rows, v.head, v.revisions, at)
+    try:
+        with pytest.raises(ValueError):
+            cli.query(v, idx, True)
+    finally:
+        idx.close()
+    assert not capsys.readouterr().out
+    assert v.receipt_inventory() == before
