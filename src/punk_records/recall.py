@@ -14,7 +14,20 @@ from .vault import Denied, Vault
 ANSWER_BYTES = 1024
 REPEAT_SECONDS = 120
 Label = Annotated[str, Field(min_length=1, max_length=160)]
-Review = Callable[[str], str]
+
+
+class Prompt(str):
+    """Keep existing text callbacks while separating owner actions from data."""
+
+    choices: tuple[str, ...]
+
+    def __new__(cls, text: str, *choices: str):
+        prompt = super().__new__(cls, text)
+        prompt.choices = choices
+        return prompt
+
+
+Review = Callable[[Prompt], str]
 
 
 class PickerFull(Denied):
@@ -122,7 +135,10 @@ class Session:
             options = "\n".join(f"{n}. {label}" for n, label in enumerate(labels, 1))
             choice = int(
                 self.review(
-                    f"{header}\nPrivate sources\n{options}\nSelect one number or cancel"
+                    Prompt(
+                        f"{header}\nPrivate sources\n{options}\nSelect one number or cancel",
+                        *(str(i) for i in range(1, len(labels) + 1)),
+                    )
                 )
             )
             check(1 <= choice <= len(choices))
@@ -141,10 +157,14 @@ class Session:
             "Verify scope. Type once to send, details to inspect, "
             f"repeat for identical requests ({REPEAT_SECONDS}s), or Enter to cancel"
         )
-        decision = self.review(prompt)
+        decision = self.review(Prompt(prompt, "once", "details", "repeat"))
         if decision == "details":
             decision = self.review(
-                f"{encode(result).decode()}\nType once, repeat or Enter to cancel"
+                Prompt(
+                    f"{encode(result).decode()}\nType once, repeat or Enter to cancel",
+                    "once",
+                    "repeat",
+                )
             )
         if decision not in ("once", "repeat"):
             raise Denied
