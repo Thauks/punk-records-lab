@@ -2,8 +2,9 @@
 
 Build a portable, offline, single-owner knowledge engine. Use English, typed
 Python 3.12+, small patches and synthetic data only. Read docs/concept.md,
-docs/implementation.md, docs/test.md and llm/{context,decisions,progress}.md
-before changing behavior. Follow [CONTRIBUTING.md](CONTRIBUTING.md).
+docs/architecture.md, docs/test.md and llm/{context,decisions,progress}.md
+before changing behavior. Use the [code map](docs/implementation.md) to find existing code.
+Follow [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Every change
 

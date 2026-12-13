@@ -2,7 +2,7 @@
 
 **Engineering brief 0.4 · acceptance contract · measured results below**
 
-Use [concept.md](concept.md) for the privacy boundary and [implementation.md](implementation.md) for the behavior under test. Treat privacy, integrity and recovery failures as release blockers regardless of retrieval speed.
+Use [concept.md](concept.md) for the privacy boundary and [architecture](architecture.md) for the behavior under test. Treat privacy, integrity and recovery failures as release blockers regardless of retrieval speed.
 
 ## Harness
 
