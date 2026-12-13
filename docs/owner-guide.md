@@ -28,7 +28,7 @@ records context
    confirm. This replaces all grants on this record. A blank list revokes them.
 4. In `context`, enter `assistant-demo`, leave both times blank, enter
    `Tuesday` or `#` followed by the UUID, then leave the byte budget blank.
-   Inspect the exact JSON before typing `yes`. Only that packet goes to stdout.
+   Enter a local purpose and inspect the exact JSON before typing `yes`. Only that packet goes to stdout.
    Give the approved JSON directly to the intended assistant. Nothing is sent
    automatically. Use `records trace` and the citation to inspect local evidence.
 5. Run `records correct` with the old UUID, `Thursday`, the effective UTC time
@@ -119,3 +119,17 @@ summarizes local receipt ciphertext at bundle creation. Verify compares it to
 the local inventory. A match cannot prove a separate copy exists or rule out
 later releases elsewhere. On restore, trace a known recent citation and compare
 the checkpoint with your independent log before relying on coverage.
+
+### Manual handoff
+
+Before release enter a short local purpose, such as “Weekly planning”. Review the
+two clocks, intended destination, exact bytes and SHA-256. The purpose stays in
+the terminal. Separately tell the intended assistant the question, destination
+and relevant dates, sharing only what you approve. The CLI writes approved JSON
+to stdout. It cannot verify a human recipient, control copying or revoke delivery.
+
+For an independent two-person check, use two fictional teams and two destinations.
+Have one reviewer match the approved packet to its question and the other decline
+an unlabeled packet. Change a permission, request a fresh export and confirm the
+revoked destination gets nothing. Record only outcomes. Automated tests simulate
+these handoffs. Human verification is still required.
