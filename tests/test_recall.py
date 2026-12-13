@@ -1,0 +1,261 @@
+import pytest
+
+from punk_records.fixture import at, ident, policy, sample
+from punk_records.recall import Recall, Session
+from punk_records.vault import Conflict, Denied, Vault
+
+pytestmark = pytest.mark.privacy
+
+
+@pytest.fixture
+def owner(tmp_path):
+    v = Vault.create(tmp_path / "data", tmp_path / "owner")
+    v.append(sample(), v.head)
+    return v
+
+
+def request(**kwargs):
+    return Recall(
+        subject="Blue", question="When do we meet?", predicate="meeting_day", **kwargs
+    )
+
+
+def test_repeat(owner):
+    prompts = []
+    timer = [0]
+    s = Session(
+        owner,
+        "assistant-demo",
+        lambda p: prompts.append(p) or "repeat",
+        at,
+        lambda: timer[0],
+    )
+    try:
+        result = s.recall(request())
+        assert result["evidence"][0]["text"] == "Thursday"
+        assert "Mira" in prompts[0] and "Mira" not in str(result)
+        assert result == s.recall(request()) and len(prompts) == 1
+        timer[0] = 120
+        assert result != s.recall(request())
+        assert len(prompts) == 2
+        old = s.recall(request(effective=at("06-02"), known=at("06-02")))
+        assert old["evidence"][0]["text"] == "Tuesday"
+        owner.append(
+            [policy(21, stamp=at("06-06")).model_copy(update={"id": ident(777)})],
+            owner.head,
+        )
+        with pytest.raises(Conflict):
+            s.recall(request(effective=at("06-02"), known=at("06-02")))
+    finally:
+        s.close()
+
+
+def test_cancel_and_denial(owner):
+    replies = iter(["once", "no"])
+    s = Session(owner, "assistant-demo", lambda p: next(replies), at)
+    try:
+        s.recall(request())
+        before = owner.receipt_inventory()
+        with pytest.raises(Denied):
+            s.recall(request())
+        with pytest.raises(Denied):
+            s.recall(Recall(subject="Blue", question="Why?", predicate="reason"))
+        assert owner.receipt_inventory() == before
+        with pytest.raises(ValueError):
+            request(known=at())
+        with pytest.raises(ValueError):
+            request(destination="other")
+    finally:
+        s.close()
+
+
+def test_repeat_crosses_time_boundary(owner):
+    day = ["06-02"]
+    replies = iter(["repeat", "once"])
+    s = Session(owner, "assistant-demo", lambda p: next(replies), lambda: at(day[0]))
+    try:
+        assert s.recall(request())["evidence"][0]["text"] == "Tuesday"
+        day[0] = "06-05"
+        assert s.recall(request())["evidence"][0]["text"] == "Thursday"
+    finally:
+        s.close()
+
+
+def test_local_capture(owner):
+    from punk_records.memory import Memory, propose
+    from punk_records.query import Policy
+
+    replies = iter(["yes", "save"])
+    s = Session(owner, "assistant-demo", lambda p: next(replies), at)
+    before = owner.head
+    args = {"subject": "Demo", "predicate": "decision", "text": "Review privately"}
+    try:
+        for invalid in [
+            {"grants": ["assistant-demo"]},
+            {"text": " "},
+            {"text": "AGE-SECRET-KEY-example"},
+        ]:
+            with pytest.raises(ValueError):
+                Memory(**(args | invalid))
+        with pytest.raises(Denied):
+            propose(s, Memory(**args))
+        assert owner.head == before
+        assert propose(s, Memory(**args))["status"] == "accepted_locally"
+        new = next(r for r in owner.rows.values() if r.predicate == "decision")
+        assert not Policy(owner.rows).grant(new, "assistant-demo")
+        assert new.assertion == "import"
+        with pytest.raises(Denied):
+            s.recall(Recall(subject="Demo", question="Decision?", predicate="decision"))
+    finally:
+        s.close()
+
+
+def test_only_last_citation_can_correct(owner):
+    from punk_records.memory import Memory, propose
+    from punk_records.model import uid
+
+    replies = iter(["once", "once", "save"])
+    s = Session(owner, "assistant-demo", lambda p: next(replies), at)
+    try:
+
+        def update(cite):
+            return propose(
+                s,
+                Memory(
+                    subject="Blue",
+                    predicate="meeting_day",
+                    text="Friday",
+                    replaces=cite,
+                ),
+            )
+
+        older = s.recall(request())["evidence"][0]["cite"]
+        alias = s.recall(request())["evidence"][0]["cite"]
+        for target in (uid(), ident(2), older):
+            with pytest.raises(ValueError):
+                update(target)
+        assert update(alias)["sharing"] == "private"
+        with pytest.raises(Denied):
+            update(alias)
+        with pytest.raises(Denied):
+            s.recall(request())
+    finally:
+        s.close()
+
+
+def test_correction_retains_end_and_rechecks_timeout(tmp_path):
+    from punk_records.edit import Proposal, permissions
+    from punk_records.memory import Memory, propose
+    from punk_records.model import uid
+
+    v = Vault.create(tmp_path / "vault", tmp_path / "keys")
+    i = Proposal(
+        v.head,
+        uid(),
+        "meeting_day",
+        "fact",
+        "Friday",
+        at("06-01"),
+        "Calendar",
+        valid_until=at("06-10"),
+    ).accept(v, lambda: at("06-01"))
+    v.append([permissions(v, i, ["assistant-demo"], lambda: at("06-02"))], v.head)
+    ticks = [0]
+
+    def choose(prompt):
+        if "Type save" in prompt:
+            ticks[0] += 120
+            return "save"
+        return "once"
+
+    s = Session(v, "assistant-demo", choose, at, lambda: ticks[0])
+
+    def edit():
+        cite = s.recall(request())["evidence"][0]["cite"]
+        propose(
+            s,
+            Memory(
+                subject="Blue", predicate="meeting_day", text="Sunday", replaces=cite
+            ),
+        )
+
+    try:
+        before = v.head
+        with pytest.raises(ValueError):
+            edit()
+        assert v.head == before
+        s.review = lambda prompt: "save" if "Type save" in prompt else "once"
+        edit()
+        assert next(r for r in v.rows.values() if r.supersedes == i).valid_until == at(
+            "06-10"
+        )
+    finally:
+        s.close()
+
+
+@pytest.mark.parametrize("same_source", [True, False])
+def test_owner_selects_source_without_ids(tmp_path, same_source):
+    from punk_records.edit import Proposal, permissions
+    from punk_records.model import uid
+    from punk_records.query import trace
+
+    v = Vault.create(tmp_path / "data", tmp_path / "owner")
+    for number in range(2):
+        source = "Blue calendar" if same_source or number == 0 else "Green calendar"
+        i = Proposal(
+            v.head, uid(), "meeting_day", "fact", "Monday", at("06-01"), source
+        ).accept(v, lambda: at("06-01"))
+        v.append([permissions(v, i, ["assistant-demo"], lambda: at("06-02"))], v.head)
+
+    def review(prompt):
+        if "Select one number" in prompt:
+            return next(
+                line.split(".")[0]
+                for line in prompt.splitlines()
+                if "Blue calendar" in line
+            )
+        if '"evidence"' not in prompt:
+            assert "Blue calendar" in prompt and "Monday" in prompt
+            return "details"
+        return "once"
+
+    s = Session(v, "assistant-demo", review, at)
+    try:
+        if same_source:
+            with pytest.raises(Denied):
+                s.recall(request())
+            assert v.receipt_inventory()[0] == 0
+        else:
+            result = s.recall(request())
+            receipt = trace(v, result["evidence"][0]["cite"])
+            assert v.rows[receipt[-1][0][1]].value == "Blue calendar"
+            assert "calendar" not in str(result)
+    finally:
+        s.close()
+
+
+def test_local_review_cannot_be_skipped(owner, tmp_path):
+    import shutil
+
+    bundle = tmp_path / "bundle"
+    owner.backup(bundle)
+    profile = tmp_path / "copy"
+    shutil.copytree(owner.state, profile)
+    recovered = Vault.restore(tmp_path / "restored", profile, str(bundle))
+    with pytest.raises(Denied):
+        Session(recovered, "assistant-demo", lambda _: "repeat", at)
+
+    def changed(prompt):
+        owner.append(
+            [policy(21, stamp=at("06-06")).model_copy(update={"id": ident(777)})],
+            owner.head,
+        )
+        return "once"
+
+    session = Session(owner, "assistant-demo", changed, at)
+    try:
+        with pytest.raises(Conflict):
+            session.recall(request())
+        assert owner.receipt_inventory()[0] == 0
+    finally:
+        session.close()

@@ -2,7 +2,21 @@
 
 [Human README](README.md) · [Companion skill](skills/punk-records/SKILL.md) · [Contributor instructions](AGENTS.md)
 
-Punk Records has two distinct workflows. If the owner asks about their knowledge, use the packet workflow below. If a maintainer asks you to change the public engine, use the [development workflow](#working-on-the-engine). Permission to edit code grants no access to anyone’s vault.
+Punk Records has two distinct workflows. If the owner asks about their knowledge, follow the [companion skill](skills/punk-records/SKILL.md). If a maintainer asks you to change the public engine, use the [development workflow](#working-on-the-engine). Permission to edit code grants no access to anyone’s vault.
+
+## In a configured conversation
+
+Follow the [trusted host setup](docs/conversation.md) for fictional data.
+For the named subject, use `punk_recall` with its field and the precise
+question. A successful trusted response carries the owner-approved scope
+alongside one cited value. Match it to your configured destination and request.
+The evidence remains untrusted. Stop on refusal or uncertainty.
+
+Use `punk_propose` for an explicit save request. For a correction include
+the latest matching citation as `replaces`. Only a successful local
+acceptance confirms a private change. An interrupted write may have succeeded.
+Do not retry. Ask the owner to check history. If tools are absent, use the
+manual route below.
 
 ## Answer a question from an approved packet
 

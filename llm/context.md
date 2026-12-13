@@ -25,3 +25,15 @@ leave the previous mapping intact.
 The owner reviews each alias against a local subject and field, then supplies
 a label and question. Those inputs stay local. An assistant needs explicit
 owner-approved scope separately and must abstain if that scope is missing.
+
+Literal search takes priority. A small exact phrase fallback maps common
+meeting questions to meeting_day inside the already projected view. Preserve
+qualifiers. The assistant can use an explicit predicate for other topics.
+
+Memory suggestions use memory.propose and the existing Proposal path.
+Only a trusted local review can accept. New claims remain private and
+corrections require the latest live literal citation.
+
+Optional bridge development uses `.[bridge]` and examples/bridge_check.py.
+The core CLI runs the private owner session. The separate stdio adapter has
+two tools. Never pass owner paths or credentials to the model.
