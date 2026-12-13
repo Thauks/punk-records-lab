@@ -16,6 +16,20 @@ def encode(obj) -> bytes:
     return json.dumps(obj, ensure_ascii=True, separators=(",", ":")).encode()
 
 
+def predicate_for(text: str) -> str:
+    """Small offline vocabulary. Never drop qualifiers or guess a subject."""
+    phrase = " ".join(text.lower().split()).removesuffix("?")
+    if phrase in {
+        "which weekday",
+        "when do we meet",
+        "what day do we meet",
+        "which day do we meet",
+        "what day is our meeting",
+    }:
+        return "meeting_day"
+    return phrase.replace(" ", "_")
+
+
 class AmbiguousEvidence(Exception):
     """The owner must narrow the approved evidence."""
 
@@ -181,7 +195,7 @@ class Index:
         )
         first = cursor.fetchmany(50)
         if not first:
-            return self.predicate_hits(q, require_unique)
+            return self.predicate_hits(predicate_for(q), require_unique)
         return self.pages(first, cursor)
 
     @staticmethod

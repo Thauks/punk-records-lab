@@ -161,3 +161,10 @@ data. Keep the local marker under the same trusted custody as the checkout.
 
 See [architecture](./architecture.md), [skill](../skills/punk-records/SKILL.md),
 [contributing](../CONTRIBUTING.md) and [roadmap](./roadmap.md).
+
+### Plain questions
+
+Try “When do we meet?” or “Which weekday?” in search. Literal text still
+wins. A small set of exact calendar phrases falls back to the meeting day
+field. Use `@meeting day` to select the field directly and choose a calendar
+when several match. Extra qualifiers are never silently removed.
