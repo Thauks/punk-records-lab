@@ -1,0 +1,35 @@
+name: macOS preview
+on:
+  pull_request:
+    paths:
+      - "macos/**"
+      - "src/punk_records/bridge.py"
+      - "src/punk_records/cli.py"
+      - "src/punk_records/recall.py"
+      - "src/punk_records/memory.py"
+      - "pyproject.toml"
+      - ".github/workflows/macos.yml"
+permissions:
+  contents: read
+jobs:
+  launcher:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Build and exercise installed environments
+        run: |
+          app="$RUNNER_TEMP/Punk Records.app"
+          bash macos/install.sh "$app"
+          plutil -lint "$app/Contents/Info.plist"
+          res="$app/Contents/Resources"
+          export PATH="$res/age:$PATH"
+          "$res/owner/bin/python" -I -m pip check
+          "$res/owner/bin/python" -I -c 'import AppKit, runpy, sys; runpy.run_path(sys.argv[1])' "$res/owner.py"
+          "$res/owner/bin/punk-records" demo
+          "$res/adapter/bin/python" -I examples/bridge_check.py

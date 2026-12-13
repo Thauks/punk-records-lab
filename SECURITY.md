@@ -113,3 +113,13 @@ or disconnect check history locally before retrying any save.
 The optional SDK belongs only in the trusted adapter environment. The core
 engine requires no SDK. The synthetic harness supplies scripted decisions only
 for its disposable vault. Never use scripted approvals for owner data.
+
+### Optional macOS owner interface
+
+The [local launcher](macos/README.md) runs as the current user. Protect the
+app bundle and both environments as trusted code. A click starts a session
+with the available keys. No biometric or password authentication is added.
+Keep the screen private. Screen sharing, input automation, accessibility
+tools and other processes on the account can observe or influence dialogs.
+Stop before leaving the device. Reject unexpected prompts and verify the
+recipient independently. No assistant may control the owner interface.

@@ -1,7 +1,7 @@
 # Release path
 
 1. Repeat the hosted Linux checks on release candidates and recover on an independently provisioned
-   machine. Test a disposable Obsidian profile and hosted private Git transport.
+   machine. Independently evaluate the [macOS launcher](../macos/README.md), a disposable Obsidian profile and hosted private Git transport.
 2. Review key custody, signing trust, hostile filesystem races, crash consistency,
    credential redaction, policy composition and freshness with independent reviewers.
 3. Expand the small [intent diagnostic](test.md#history-depth-and-broad-matching)
