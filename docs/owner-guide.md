@@ -133,3 +133,18 @@ Have one reviewer match the approved packet to its question and the other declin
 an unlabeled packet. Change a permission, request a fresh export and confirm the
 revoked destination gets nothing. Record only outcomes. Automated tests simulate
 these handoffs. Human verification is still required.
+
+### Reconcile restored permissions
+
+Restoring verifies history through a checkpoint. It cannot discover an unseen
+later revocation. New restores and older vaults without a local review marker
+start in local inspection mode. Verify, history, search, trace and fetch remain
+available. Export, push and rotation wait for a local reconciliation decision.
+
+Use `punk-records --vault recovered.git --owner recovered-owner reconcile`.
+Supply the latest full head from independent custody. Do not use the restored
+copy itself as proof. Fetch a known newer revision before retrying a mismatch.
+If currency cannot be established, type `reset` and confirm an offline reset
+of **all** grants. Reauthorize selected records individually and use a separate
+remote for a diverged copy. Restored copies cannot recall previously released
+data. Keep the local marker under the same trusted custody as the checkout.

@@ -141,6 +141,7 @@ class Vault:
         git_init(path)
         v = cls(path, state)
         v.append([], ZERO, initial=True)
+        v._mark_reviewed()
         return v
 
     def __init__(self, path: Path, state: Path, *, read_only: bool = False):
@@ -233,6 +234,32 @@ class Vault:
         plain = run("age", "-d", "-i", self.identity, data=data)
         check(len(plain) <= LIMIT)
         return plain
+
+    @property
+    def reviewed(self) -> bool:
+        # Local trust decision. Neither Git bundles nor fetch carry this file.
+        path = safe(self.path / "punk-review")
+        return (
+            path.exists()
+            and private(path).read_bytes() == digest(self.vault.encode()).encode()
+        )
+
+    def _mark_reviewed(self) -> None:
+        self.require_writer()
+        atomic(self.path / "punk-review", digest(self.vault.encode()).encode())
+
+    def require_review(self) -> None:
+        self.require_writer()
+        if not self.reviewed:
+            raise Denied
+
+    def reconcile(self, trusted_head: str) -> None:
+        """Owner confirms a separately trusted revision, never a remote claim."""
+        with self.locked():
+            self.guard(self.head)
+            if trusted_head != self.head:
+                raise Conflict
+            self._mark_reviewed()
 
     def require_writer(self) -> None:
         if self.read_only:
@@ -423,7 +450,7 @@ class Vault:
             self.rows, self.files, self.revisions = rows, files, revisions
 
     def push(self, remote: str) -> None:
-        self.require_writer()
+        self.require_review()
         with self.locked():
             self.guard(self.head)
             self.git("push", "--", remote, MAIN + ":" + MAIN)
