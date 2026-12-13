@@ -6,6 +6,7 @@ import json
 import os
 import select
 import signal
+import sqlite3
 import sys
 import warnings
 from dataclasses import replace
@@ -253,7 +254,78 @@ def run_query(v: Vault, action: str) -> None:
         idx.close()
 
 
+def setup(root: Path, keys: Path | None) -> None:
+    import shutil
+    from contextlib import redirect_stdout
+    from io import StringIO
+
+    from .vault import locations, public_recipient, public_signer
+
+    missing = [
+        name
+        for name in ("age", "age-keygen", "git", "ssh-keygen")
+        if not shutil.which(name)
+    ]
+    if missing:
+        show("Missing on PATH:", ", ".join(missing))
+        raise Denied
+    if root.exists() or not root.parent.is_dir():
+        show("Choose a new folder under an existing private directory with --lab PATH.")
+        raise Denied
+    try:
+        locations(root / "data.git", root / "owner", keys)
+    except ValueError as exc:
+        show(
+            "Use separate physical paths outside Git and private permissions for external keys."
+        )
+        raise Denied from exc
+    show(
+        "Synthetic preview only. Use an unsynced private location outside assistant workspaces."
+    )
+    show("New folder:", ascii(str(root)))
+    if keys is None:
+        show(
+            "Generates readable keys in owner/. For external custody cancel and use --keys DIR."
+        )
+    else:
+        show(
+            "Uses your existing external test keys. Supply --keys DIR on future commands."
+        )
+    confirm("Run a disposable restore test and create an empty lab here?")
+    try:
+        with redirect_stdout(StringIO()):
+            demo()
+    except (Integrity, ValueError, OSError, sqlite3.Error) as exc:
+        show(
+            "Self-test failed. Check Git 2.34+, OpenSSH, SQLite FTS5 and both age tools at v1.4.0."
+        )
+        raise Denied from exc
+    if keys is not None:
+        public_recipient(keys / "identity")
+        public_signer(keys / "sign")
+    root.mkdir(mode=0o700)
+    v = Vault.create(root / "data.git", root / "owner", keys=keys).open()
+    show("Restore test passed. Empty lab verified.", v.head)
+    show("Protect owner/ and your keys separately from data.git.")
+    show("Use --lab with the folder above for verify, add, history and backup.")
+
+
 def execute(args) -> None:
+    if args.lab is not None or args.action == "setup":
+        if args.vault or args.owner:
+            show("Use --lab or the explicit --vault and --owner pair.")
+            raise Denied
+        root = safe(args.lab or Path("punk-lab"))
+        if args.action == "setup":
+            if args.read_only:
+                raise Denied
+            setup(root, args.keys)
+            return
+        args.vault, args.owner = root / "data.git", root / "owner"
+    run_action(args)
+
+
+def run_action(args) -> None:
     if args.action == "demo":
         demo()
         return
@@ -404,6 +476,7 @@ def parser():
         action="store_true",
         help="Local inspection without a signing key",
     )
+    p.add_argument("--lab", type=Path, help="Folder containing data.git and owner")
     p.add_argument("--vault", type=Path, help="Bare encrypted Git directory")
     p.add_argument("--owner", type=Path, help="Private owner state and checkpoints")
     p.add_argument(
@@ -412,6 +485,7 @@ def parser():
         help="Owner-provisioned private directory with identity and optional sign",
     )
     subs = p.add_subparsers(dest="action", required=True)
+    subs.add_parser("setup", help="Check prerequisites and create a disposable lab")
     for action in [
         "demo",
         "init",

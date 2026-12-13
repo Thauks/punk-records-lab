@@ -59,6 +59,21 @@ Look for this last line.
 Restore verified. All 19 records and three answers match.
 ```
 
+## Create your first lab
+
+After installation, leave the checkout. In a private, unsynced directory
+outside any assistant workspace, run
+
+```sh
+punk-records setup
+punk-records --lab punk-lab verify
+```
+
+Setup checks for missing tools, asks for confirmation and tests a disposable
+restore before creating an empty `punk-lab`. Use fictional data only.
+For a different folder or externally supplied keys, see the
+[owner guide](docs/owner-guide.md#guided-setup).
+
 ## Ask in conversation
 
 With the optional [MCP bridge and skill](docs/conversation.md), ask “When
