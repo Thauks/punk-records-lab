@@ -18,3 +18,8 @@ mutation checks. Local Ruff checks passed, pytest passed 68 tests in
 17.11 s and the demo restored 19 records with three matching answers.
 The depth drill passed at 1, 10 and 100 commits. Intent still missed
 both paraphrases. The profile check cannot certify independent custody.
+
+The conversation pilot uses two optional tools. Run examples/bridge_check.py
+with the bridge extra and read docs/conversation.md. Both exact calendar
+paraphrases now pass the intent diagnostic. Independent host isolation and
+human usability remain unverified. Keep all trials synthetic.

@@ -51,6 +51,16 @@ Look for this last line.
 Restore verified. All 19 records and three answers match.
 ```
 
+## Ask in conversation
+
+With the optional [local bridge and skill](docs/conversation.md), ask “When
+does Blue meet?” Review the first answer privately. The assistant can cite
+the approved day without getting the calendar or a key. “Move it to Friday”
+opens a separate review. The new fact starts private.
+
+Try the disposable walkthrough first. This preview needs a trusted tool-only
+host. Keep using manual packets if your assistant has access to your files.
+
 ## Where to go next
 
 | I want to… | Start here |
