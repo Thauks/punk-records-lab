@@ -54,3 +54,88 @@ def test_stale(vault):
     vault.git("update-ref", "refs/heads/main", base)
     with pytest.raises(ValueError):
         vault.open()
+
+
+@pytest.mark.privacy
+@pytest.mark.parametrize("stage", ["hash-object", "commit-tree", "update-ref"])
+def test_interrupt(stage, vault, monkeypatch):
+    v = vault
+    old = v.head
+    git = v.git
+
+    def fail(*args, **kwargs):
+        if args[0] == stage:
+            raise OSError("out of space")
+        return git(*args, **kwargs)
+
+    with monkeypatch.context() as m:
+        m.setattr(v, "git", fail)
+        with pytest.raises(OSError):
+            v.append([fact(76, "local")], old)
+    assert v.open().head == old and len(v.rows) == len(sample())
+
+
+@pytest.mark.privacy
+def test_bad_tree_and_signer(vault, tmp_path):
+    v = vault
+    other = Vault.create(tmp_path / "other", tmp_path / "other-keys")
+    old = v.head
+    with pytest.raises(Integrity):
+        other.decrypt(v.encrypt(b"private"))
+    tree = v.git("mktree", data=b"").strip()
+    for sign in [[], ["-S"], ["-c", "user.signingkey=" + str(other.sign)]]:
+        args = (
+            sign + ["commit-tree", "-S"] if len(sign) == 2 else ["commit-tree", *sign]
+        )
+        bad = v.git(*args, tree, "-p", old, "-m", "invalid").decode().strip()
+        if sign != ["-S"]:
+            with pytest.raises(Integrity):
+                v.git("verify-commit", bad)
+        with pytest.raises((Integrity, ValueError)):
+            v.read(bad)
+        assert v.current() == old
+
+
+@pytest.mark.privacy
+def test_canaries(vault, tmp_path):
+    import base64
+    import secrets
+
+    v = vault
+    token = secrets.token_hex(24).encode()
+    v.append([fact(99, token.decode())], v.head)
+    bundle = tmp_path / "copy"
+    v.backup(bundle)
+    objects = v.git("cat-file", "--batch-all-objects", "--batch")
+    for pattern in (token, base64.b64encode(token), token.hex().encode()):
+        assert pattern not in objects and pattern not in bundle.read_bytes()
+    assert v.open().rows == v.rows
+
+
+@pytest.mark.recovery
+def test_missing_anchor_and_lost_ack(vault, tmp_path, monkeypatch):
+    v = vault
+    remote = tmp_path / "remote"
+    git_init(remote)
+    git = v.git
+
+    def lost(*args, **kw):
+        if args[0] == "ls-remote":
+            raise Integrity
+        return git(*args, **kw)
+
+    monkeypatch.setattr(v, "git", lost)
+    with pytest.raises(Integrity):
+        v.push(str(remote))
+    v.anchor.unlink()
+    with pytest.raises(FileNotFoundError):
+        Vault.restore(tmp_path / "restore", v.state, str(remote))
+
+
+def test_paths(tmp_path):
+    repo = tmp_path / "repo"
+    (repo / ".git").mkdir(parents=True)
+    with pytest.raises(ValueError):
+        Vault.create(tmp_path / "data", repo / "keys")
+    with pytest.raises(ValueError):
+        Vault.create(tmp_path / "data", tmp_path / "data" / "keys")

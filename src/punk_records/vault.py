@@ -61,6 +61,9 @@ def safe(path: Path) -> Path:
 def separate(*paths: Path) -> None:
     for i, p in enumerate(paths):
         safe(p)
+        for parent in p.parents:
+            check(parent.name != ".git" and not (parent / ".git").exists())
+            check(not ((parent / "HEAD").exists() and (parent / "objects").exists()))
         for other in paths[:i]:
             check(not p.is_relative_to(other) and not other.is_relative_to(p))
 
@@ -101,6 +104,7 @@ def batches(rows: list[Record]):
 
 
 def git_init(path: Path) -> None:
+    separate(path)
     path.mkdir(mode=0o700)
     run("git", "init", "--bare", "--template=", "--initial-branch=main", path)
 
@@ -140,7 +144,8 @@ class Vault:
         return v
 
     def __init__(self, path: Path, state: Path):
-        self.path, self.state = safe(path), private(safe(state))
+        self.path, self.state = private(safe(path)), private(safe(state))
+        check(not any(p.is_symlink() for p in self.path.rglob("*")))
         separate(self.path, self.state)
         self.identity = private(self.state / "identity")
         self.sign = private(self.state / "sign")
@@ -150,6 +155,7 @@ class Vault:
             self.anchor.read_bytes()
         )
         check(digest(self.allowed.read_bytes()) == self.pin)
+        check(run("age-keygen", "--version").strip() == b"v1.4.0")
         check(run("age-keygen", "-y", self.identity).decode().strip() == self.recipient)
         check(run("age", "--version").strip() == b"v1.4.0")
         self.head = ZERO
@@ -333,7 +339,9 @@ class Vault:
             self.checkpoint = loads(self.anchor.read_bytes())[-1]
             self.git("fsck", "--strict", "--no-reflogs", head)
             self.rows, self.files, self.revisions = self.read(head)
-            self.save(head)
+            self.head = head
+            if self.checkpoint != head:
+                self.save(head)
         return self
 
     def backup(self, target: Path) -> None:
@@ -361,6 +369,7 @@ class Vault:
             )
             head = self.git("rev-parse", "refs/incoming/" + name).decode().strip()
             self.checkpoint = loads(self.anchor.read_bytes())[-1]
+            self.git("fsck", "--strict", "--no-reflogs", head)
             rows, files, revisions = self.read(head)
             self.git("update-ref", MAIN, head, self.head)
             self.save(head)

@@ -80,3 +80,47 @@ def test_release(tmp_path):
         release(replace(pkt, data=b"edited"))
     assert release(pkt) == pkt.data
     assert trace(v, pkt.refs[0][0])[-1] == [[ident(2), ident(20), v.head]]
+
+
+@pytest.mark.parametrize(
+    "change", [{"value": "0"}, {"subject": ident(92)}, {"valid_from": None}]
+)
+def test_invalid_ratio(change):
+    rows = sample()
+    i = next(i for i, r in enumerate(rows) if r.id == ident(10))
+    rows[i] = rows[i].model_copy(update=change)
+    idx = index(rows)
+    idx.select("budget-demo")
+    assert not idx.packet("#" + ident(9))
+
+
+def test_projection_and_ranking():
+    rows = sample()
+    extra = [
+        fact(i, "Café sample", subject=ident(i), policy_id=ident(21)) for i in (80, 81)
+    ]
+    idx = index(rows + extra)
+    idx.select("assistant-demo")
+    assert [i for i, _ in idx.search('"cafe"')] == [ident(80), ident(81)]
+    assert len(idx.packet("cafe").refs) == 1
+
+    def packet(rs):
+        idx = index(rs)
+        idx.select("assistant-demo")
+        return idx.packet("Thursday", alias=lambda i: ident(88))
+
+    assert packet(rows) == packet(rows + [fact(84, "Thursday", subject=ident(84))])
+    idx.close()
+    import sqlite3
+
+    with pytest.raises(sqlite3.ProgrammingError):
+        idx.search("cafe")
+
+
+def test_unknown_date_and_conflict():
+    idx = index(sample() + [fact(33, "Friday", valid_from=None)])
+    idx.select("assistant-demo")
+    assert idx.packet("Thursday")
+    idx = index(sample() + [fact(33, "Friday")])
+    idx.select("assistant-demo")
+    assert (ident(90), "meeting_day") in idx.conflicts and not idx.packet("Thursday")

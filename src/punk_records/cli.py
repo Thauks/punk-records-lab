@@ -5,6 +5,7 @@ import getpass
 import json
 import os
 import select
+import signal
 import sys
 import warnings
 from pathlib import Path
@@ -27,7 +28,11 @@ def ask(prompt: str) -> str:
         raise Denied
     with warnings.catch_warnings():
         warnings.simplefilter("error", getpass.GetPassWarning)
-        return getpass.getpass(prompt + " > ")
+        signal.alarm(120)
+        try:
+            return getpass.getpass(prompt + " > ")
+        finally:
+            signal.alarm(0)
 
 
 def confirm(prompt: str) -> None:
@@ -97,6 +102,7 @@ def edit(v: Vault, action: str) -> None:
         subject = ask("Subject UUID (blank creates one)") or uid()
         predicate = ask("Predicate (lowercase slug)")
         kind = ask("fact or note")
+        check(kind in ("fact", "note"))
     else:
         i = ask("Record UUID")
         show("Original", ascii(v.rows[i].value))
@@ -166,7 +172,26 @@ def execute(args) -> None:
         raise
     except Exception as exc:
         raise Integrity from exc
-    if action == "verify":
+    if action == "rotate":
+        new_path, new_state = (
+            Path(ask("New vault path")),
+            Path(ask("New owner directory")),
+        )
+        from .vault import separate
+
+        separate(v.path, v.state, new_path.absolute(), new_state.absolute())
+        confirm("Create a new trust root retaining all canonical records and policies")
+        with v.locked():
+            v.guard(v.head)
+            new = Vault.create(new_path, new_state)
+            if v.rows:
+                new.append(list(v.rows.values()), new.head)
+            check(new.open().rows == v.rows)
+        show(
+            "New independent snapshot verified. Old keys still unlock previous copies.",
+            new.head,
+        )
+    elif action == "verify":
         show("Verified", v.head, len(v.rows), "records")
     elif action == "backup":
         v.backup(Path(ask("New bundle path")))
@@ -236,6 +261,7 @@ def parser():
     for action in [
         "demo",
         "init",
+        "rotate",
         "verify",
         "add",
         "correct",
@@ -257,6 +283,11 @@ def parser():
 
 def main() -> int:
     os.umask(0o077)
+
+    def timeout(*_args):
+        raise Denied
+
+    signal.signal(signal.SIGALRM, timeout)
     try:
         execute(parser().parse_args())
         return 0
