@@ -155,6 +155,8 @@ def test_recovery_cli_status(tmp_path, monkeypatch, capsys):
 
     assert "freshness unknown" in invoke("restore", str(bundle)).err
     assert "freshness unknown" in invoke("verify").err
+    pending = invoke("history", "", "", ident(2))
+    assert "freshness unknown" in pending.err and not pending.out
     with pytest.raises(Denied):
         invoke("context")
     assert "Local policy review complete" in invoke("reconcile", "reset", "yes").err

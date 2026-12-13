@@ -23,7 +23,10 @@ records context
    `Tuesday`, `2026-05-01T00:00:00Z`, then `Synthetic calendar`. Review the
    proposal and type `yes`. Save the displayed record UUID locally.
 2. In `history`, leave both clocks blank for now and enter `meeting_day`.
-   The owner can inspect history, conflicts, source IDs and revisions here.
+   To inspect a single fact, enter its record UUID instead. Under each fact,
+   **Local grants** lists destinations and transformations from the latest
+   local policy, even for past dates. A grant alone proves neither eligibility
+   at that date nor delivery. Reconcile a restored copy before sharing.
 3. In `policy`, paste the record UUID, enter `assistant-demo obsidian` and
    confirm. This replaces all grants on this record. A blank list revokes them.
 4. In `context`, enter `assistant-demo`, leave both times blank, enter

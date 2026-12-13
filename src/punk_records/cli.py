@@ -16,7 +16,7 @@ from .demo import demo
 from .edit import Proposal, correction, permissions, reset_grants
 from .model import check, now, resolve, screen, uid
 from .obsidian import Workspace
-from .query import AmbiguousEvidence, Index, approve, trace
+from .query import AmbiguousEvidence, Index, Policy, approve, trace
 from .vault import Conflict, Denied, Integrity, Vault, digest, safe
 
 
@@ -207,6 +207,52 @@ def notes(v: Vault, mode: str) -> None:
     show("New notes", len(plan))
 
 
+def history(v: Vault) -> None:
+    e, k = dates()
+    stamp = now()
+    groups = resolve(v.rows, e or stamp, k or stamp)
+    policies = Policy(v.rows).latest
+    term = ask("Owner history filter by ID, predicate or value (blank all)").casefold()
+    if not v.reviewed:
+        show("Policy freshness unknown. Reconcile before sharing.")
+    show(
+        "Grants reflect the latest local policy, even for past dates. No delivery implied."
+    )
+    for r in v.rows.values():
+        if term not in " ".join([r.id, r.predicate, r.value or ""]).casefold():
+            continue
+        winners = groups.get((r.subject, r.predicate), [])
+        status = (
+            "conflict" if len(winners) > 1 else "active" if r in winners else "history"
+        )
+        show(status, json.dumps(r.model_dump()), v.revisions[r.id])
+        if r.source_id:
+            policy = policies.get(r.policy_id)
+            grants = policy.grants if policy else ()
+            show(
+                "Local grants:",
+                ", ".join(f"{g.destination} ({g.transform})" for g in grants) or "none",
+            )
+
+
+def run_query(v: Vault, action: str) -> None:
+    idx = Index(v.rows, v.head, v.revisions)
+    try:
+        if action != "session":
+            query(v, idx, action == "context")
+        else:
+            while True:
+                show("Type search or lock (idle lock after 120 seconds)")
+                if (
+                    not select.select([sys.stdin], [], [], 120)[0]
+                    or sys.stdin.readline().strip() != "search"
+                ):
+                    break
+                query(v, idx, False)
+    finally:
+        idx.close()
+
+
 def execute(args) -> None:
     if args.action == "demo":
         demo()
@@ -341,42 +387,14 @@ def execute(args) -> None:
         for _, source, _ in receipt[-1]:
             show(ascii(v.rows[source].value))
     elif action == "history":
-        e, k = dates()
-        groups = resolve(v.rows, e or now(), k or now())
-        term = ask("Owner history filter by ID, predicate or value (blank all)")
-        for r in v.rows.values():
-            if (
-                term.casefold()
-                in " ".join([r.id, r.predicate, r.value or ""]).casefold()
-            ):
-                winners = groups.get((r.subject, r.predicate), [])
-                status = (
-                    "conflict"
-                    if len(winners) > 1
-                    else "active"
-                    if r in winners
-                    else "history"
-                )
-                show(status, json.dumps(r.model_dump()), v.revisions[r.id])
+        history(v)
     elif action in ("context", "session", "search"):
-        idx = Index(v.rows, v.head, v.revisions)
-        try:
-            if action != "session":
-                query(v, idx, action == "context")
-            else:
-                while True:
-                    show("Type search or lock (idle lock after 120 seconds)")
-                    if (
-                        not select.select([sys.stdin], [], [], 120)[0]
-                        or sys.stdin.readline().strip() != "search"
-                    ):
-                        break
-                    query(v, idx, False)
-        finally:
-            idx.close()
-    else:
+        run_query(v, action)
+    elif action in ("policy", "add", "correct", "withdraw"):
         edit(v, action)
         show("Accepted locally", v.head)
+    else:
+        raise Denied
 
 
 def parser():
