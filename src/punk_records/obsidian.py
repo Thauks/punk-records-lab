@@ -47,6 +47,9 @@ class Workspace:
             p.mkdir(mode=0o700, exist_ok=True)
 
     def save(self) -> None:
+        for entry in self.notes.values():
+            if len(entry) == 3:
+                entry.append(self.head)
         data = encode([self.v.vault, self.v.head, self.notes, self.done])
         atomic(self.file, self.v.encrypt(data))
         self.head = self.v.head
@@ -76,7 +79,7 @@ class Workspace:
                 check(match)
                 alias, body = match.groups()
                 check(alias in self.notes and alias not in found)
-                _i, prev, old = self.notes[alias]
+                _i, prev, old = self.notes[alias][:3]
                 if prev:
                     suffix = f"\n\nPrevious [[{prev}]]"
                     check(body.endswith(suffix))
@@ -136,14 +139,34 @@ class Workspace:
                 check(data == render(a, r.value, prev))
                 with safe(self.records / (a + ".md")).open("xb") as f:
                     f.write(data)
-                self.notes[a] = [i, prev, digest(data)]
+                self.notes[a] = [i, prev, digest(data), self.v.head]
             self.save()
+
+    def check_base(self, alias: str) -> None:
+        entry = self.notes[alias]
+        base = entry[3] if len(entry) > 3 else self.head
+        if base == self.v.head:
+            return
+        check(re.fullmatch("[0-9a-f]{40}", base))
+        chain = self.v.git("rev-list", self.v.head).decode().splitlines()
+        if base not in chain:
+            raise Conflict
+        newer = set(chain[: chain.index(base)])
+        original = self.v.rows[entry[0]]
+        for row in self.v.rows.values():
+            if self.v.revisions[row.id] not in newer:
+                continue
+            if (row.subject, row.predicate) == (
+                original.subject,
+                original.predicate,
+            ) or (row.kind == "policy" and row.subject == original.policy_id):
+                raise Conflict
 
     def review(self):
         found, inbox = self.scan()
         changes = {a: (p, b) for a, (p, b, dirty) in found.items() if dirty}
-        if changes and self.head != self.v.head:
-            raise Conflict
+        for alias in changes:
+            self.check_base(alias)
         return changes | inbox
 
     def proposal(self, a: str, effective: str) -> Proposal:
@@ -176,7 +199,7 @@ class Workspace:
             and p.head == self.v.head
         )
         if a in self.notes:
-            i, prev, _ = self.notes[a]
+            i, prev, _ = self.notes[a][:3]
             check(p.parent == i)
             original = render(a, self.v.rows[i].value, prev)
             check(path.read_bytes() == render(a, body, prev))

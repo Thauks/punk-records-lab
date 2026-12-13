@@ -144,7 +144,13 @@ def notes(v: Vault, mode: str) -> None:
     )
     w = Workspace(v, Path(ask("Workspace path")))
     if mode == "review":
-        changes = w.review()
+        try:
+            changes = w.review()
+        except Conflict:
+            show(
+                "Related history or permissions changed. Preserve your file, compare history and review a fresh export in a new directory."
+            )
+            raise
         for a, (_, body) in changes.items():
             show(a, ascii(body))
         if not changes:
@@ -165,6 +171,8 @@ def notes(v: Vault, mode: str) -> None:
         show(ascii(data.decode()))
     if plan:
         confirm("Write these plaintext history notes")
+        w.export(plan)
+    elif w.head != v.head:
         w.export(plan)
     show("New notes", len(plan))
 
