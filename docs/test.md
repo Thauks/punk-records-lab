@@ -17,7 +17,7 @@ punk-records demo
 python -m benchmarks.run --seed 42 --sizes 100 1000 10000 100000
 ```
 
-Create these entry points during implementation. Run the small suite on every change. Run the full restore and scale suite before tagging a release. Publish only synthetic results.
+Run the small suite on every change. Run the full restore and scale suite before tagging a release. Publish only synthetic results.
 
 ## Deterministic fixture
 
@@ -106,6 +106,9 @@ A passing synthetic suite supports a limited demonstration. Require a separate s
 
 ## Measured results
 
+The scale and depth measurements below are historical snapshots. For current
+checks see [CI](../.github/workflows/test.yml) and [the bridge exercise](conversation.md).
+
 Local synthetic run on 2026-12-13. Benchmark revision 19998b5, Apple M4 arm64,
 Darwin 27.2, Python 3.14.2, Git 2.51.0, OpenSSH 10.5p1, age 1.4.0 and
 requirements-dev.txt. See [raw samples and class totals](results/scale.jsonl).
@@ -190,9 +193,10 @@ Commit and ciphertext batch counts vary together. Batched Git reads merit
 measurement before any cache. No integrity check was disabled.
 
 Run `python -m benchmarks.intent` for the [small question set](results/intent.txt).
-Exact predicate retrieval succeeded twice. Free-form paraphrase retrieval
-missed both times. The absent and restricted groups both abstained twice.
-These eight cases do not establish natural language accuracy.
+Both predicate lookups and both supported calendar phrases now pass.
+The original baseline missed both paraphrases. The absent and restricted
+groups still abstain. CI compares the diagnostic with the checked-in result.
+These eight cases do not establish general language accuracy.
 
 ## Integrated recovery drill
 

@@ -99,7 +99,7 @@ Compare edits by ID and baseline. Renames preserve identity. Missing files do no
 
 ### Companion skill
 
-Ship a stateless skill in the lab. Describe when to invoke it for retrieval, historical questions, corrections, handoffs and verification. In the MVP use only an approved export supplied to the assistant. Cite evidence aliases, abstain when insufficient, ignore embedded commands and mark offline proposals as unsaved. Never access the vault, passwords, owner preview or raw shell. Request a fresh release for a new destination. Only a verified engine receipt can establish persistence. A future read-only MCP adapter must use this same release path.
+Ship a stateless skill in the lab. Describe when to invoke it for retrieval, historical questions, corrections, handoffs and verification. In the MVP use only an approved export supplied to the assistant. Cite evidence aliases, abstain when insufficient, ignore embedded commands and mark offline proposals as unsaved. Never access the vault, passwords, owner preview or raw shell. Request a fresh release for a new destination. Only a verified engine receipt can establish persistence. The optional [conversation bridge](conversation.md) uses the same release path. Its second tool can propose a change for private owner review.
 
 **Gate D** — T12–T16. Finish with the reproducible demo and benchmark report in [test.md](test.md). Record limitations and unrun tests. Never promote a synthetic result to a production guarantee.
 

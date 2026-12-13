@@ -29,8 +29,9 @@ History checks scale with the sum of tree sizes across commits.
 
 ## Query and disclose
 
-`query.Index` owns SQLite in memory. An exact ID uses a primary key. Structured
-metadata and lineage indexes can be rebuilt from verified rows. Python resolves
+`query.Index` owns SQLite in memory. An exact ID uses a primary key. Only
+current eligible IDs, projected text, predicates and subjects are copied to
+SQLite. Revision and lineage lookups use the verified vault. Python resolves
 the complete two-clock view at each changed time interval, following supersession
 through inactive intermediates. The current policy filters unique winners before
 FTS5 sees their values. Unknown dates, hidden winners and ambiguous predicates
@@ -45,16 +46,19 @@ ratio grant and supports the synthetic fixture via the Python API. The CLI
 issues literal grants only. Local approval recomputes packet bytes under lock
 and writes age-encrypted citation maps in the trusted owner directory. Receipt
 integrity depends on this directory. Back it up separately for durable aliases.
-A packet carries no recipient name. The owner controls delivery.
+The manual packet contains only evidence. The optional [bridge](conversation.md)
+returns owner-approved scope alongside evidence. Both paths and short-lived
+repeats use the same locked packet check. A failed scope switch invalidates
+the prior selection. Approval cannot establish recipient identity.
 
-Text previews keep the first 50 hits. Context scans stable pages of 50 up to
+Text previews keep the first 50 hits. Context streams a stable ranking of up to
 250 ranked candidates and probes one more to detect exhaustion. A local hint
 reports incomplete work. Predicate selection stays capped at 50. SQLite may
 still score the full matching set.
 
 Version 2 encrypted receipts include the alias, effective UTC, knowledge
 cutoff and SHA-256 of the exact approved packet. A legacy null time is
-unknown. Neither query terms nor clock metadata enter the external packet.
+unknown. Query terms and clocks stay outside the manual evidence packet.
 
 The persisted schema requires explicit IDs, version and UTC timestamp syntax.
 Python creation defaults are applied before serialization. Actual calendar
