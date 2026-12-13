@@ -193,8 +193,10 @@ def test_correction_retains_end_and_rechecks_timeout(tmp_path):
         s.close()
 
 
-@pytest.mark.parametrize("same_source", [True, False])
-def test_owner_selects_source_without_ids(tmp_path, same_source):
+@pytest.mark.parametrize(
+    "same_source,other", [(True, "Monday"), (False, "Monday"), (True, "Friday")]
+)
+def test_owner_selects_source_without_ids(tmp_path, same_source, other):
     from punk_records.edit import Proposal, permissions
     from punk_records.model import uid
     from punk_records.query import trace
@@ -203,7 +205,13 @@ def test_owner_selects_source_without_ids(tmp_path, same_source):
     for number in range(2):
         source = "Blue calendar" if same_source or number == 0 else "Green calendar"
         i = Proposal(
-            v.head, uid(), "meeting_day", "fact", "Monday", at("06-01"), source
+            v.head,
+            uid(),
+            "meeting_day",
+            "fact",
+            other if number else "Monday",
+            at("06-01"),
+            source,
         ).accept(v, lambda: at("06-01"))
         v.append([permissions(v, i, ["assistant-demo"], lambda: at("06-02"))], v.head)
 
@@ -212,7 +220,7 @@ def test_owner_selects_source_without_ids(tmp_path, same_source):
             return next(
                 line.split(".")[0]
                 for line in prompt.splitlines()
-                if "Blue calendar" in line
+                if "Blue calendar" in line and (other == "Monday" or "Monday" in line)
             )
         if '"evidence"' not in prompt:
             assert "Blue calendar" in prompt and "Monday" in prompt
@@ -221,7 +229,7 @@ def test_owner_selects_source_without_ids(tmp_path, same_source):
 
     s = Session(v, "assistant-demo", review, at)
     try:
-        if same_source:
+        if same_source and other == "Monday":
             with pytest.raises(Denied):
                 s.recall(request())
             assert v.receipt_inventory()[0] == 0
@@ -229,7 +237,8 @@ def test_owner_selects_source_without_ids(tmp_path, same_source):
             result = s.recall(request())
             receipt = trace(v, result["evidence"][0]["cite"])
             assert v.rows[receipt[-1][0][1]].value == "Blue calendar"
-            assert "calendar" not in str(result)
+            assert "calendar" not in str(result) and "Friday" not in str(result)
+            assert result["evidence"][0]["text"] == "Monday"
     finally:
         s.close()
 
