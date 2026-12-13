@@ -148,7 +148,7 @@ class Index:
             (match,),
         ).fetchall()
 
-    def packet(self, q: str, budget: int = 512, alias=uid) -> Packet | None:
+    def packet(self, q: str, budget: int = 512, alias=None) -> Packet | None:
         check(0 < budget <= 65536)
         claims = []
         refs = []
@@ -156,7 +156,7 @@ class Index:
         for i, body in self.search(q):
             if body in seen:
                 continue
-            cite = alias()
+            cite = alias(i) if alias else uid()
             candidate = [*claims, {"text": body, "cite": cite}]
             if len(encode({"evidence": candidate})) <= budget:
                 seen.add(body)
@@ -185,11 +185,8 @@ def approve(
         index.select(destination, e, k)
         # Rebuild using the preview aliases, including when earlier hits were oversized.
         mapping = {i: cite for cite, i in preview.refs}
-        hits = iter(index.search(q))
-        check(
-            index.packet(q, budget, lambda: mapping.get(next(hits)[0], uid()))
-            == preview
-        )
+        check(all(re.fullmatch("[0-9a-f-]{36}", a) for a, _ in preview.refs))
+        check(index.packet(q, budget, lambda i: mapping.get(i, uid())) == preview)
         for alias, i in preview.refs:
             r = v.rows[i]
             grant = index.policy.grant(r, destination)

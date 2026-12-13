@@ -1,0 +1,97 @@
+import pytest
+
+from punk_records.demo import demo
+from punk_records.edit import correction, permissions
+from punk_records.fixture import at, fact, ident, sample
+from punk_records.obsidian import Workspace
+from punk_records.query import Index
+from punk_records.vault import Conflict, Vault
+
+
+@pytest.fixture
+def view(tmp_path):
+    v = Vault.create(tmp_path / "data", tmp_path / "owner")
+    v.append(sample(), v.head)
+    w = Workspace(v, tmp_path / "notes")
+    w.export(w.plan())
+    return w
+
+
+@pytest.mark.privacy
+def test_notes(view):
+    w = view
+    p = next(p for p in w.records.iterdir() if "Thursday" in p.read_text())
+    assert "[[" in p.read_text()
+    original = p.read_text()
+    p = p.rename(w.records / "renamed.md")
+    for text in [
+        "[[../private]]",
+        "![[secret]]",
+        "https://example.invalid",
+        "<img>",
+        "[[other]]",
+        "a" * 270000,
+    ]:
+        p.write_text(original.replace("Thursday", text))
+        with pytest.raises(ValueError):
+            w.review()
+    for field in ["policy: open", "id: &alias foo", "id: *alias"]:
+        p.write_text(original.replace("id:", field + "\nid:"))
+        with pytest.raises(ValueError):
+            w.review()
+    p.write_text(original)
+    other = w.records / "other.md"
+    other.write_text(original)
+    with pytest.raises(ValueError):
+        w.review()
+    other.unlink()
+    other.symlink_to(p)
+    with pytest.raises(ValueError):
+        w.review()
+    other.unlink()
+    p.write_text(original.replace("Thursday", "Friday"))
+    a = next(iter(w.review()))
+    new = w.accept(a, w.proposal(a, at("06-06")), lambda: at("06-06"))
+    assert p.read_text() == original
+    assert not w.review()
+    v = w.v
+    idx = Index(v.rows, v.head, v.revisions, lambda: at("06-07"))
+    idx.select("assistant-demo")
+    assert not idx.packet("Friday") and not idx.packet("Thursday")
+    v.append([permissions(v, new, ["obsidian"], lambda: at("06-07"))], v.head)
+    w.export(w.plan())
+    assert len(list(w.records.iterdir())) == 3 and not w.review()
+    p.unlink()
+    assert not w.review() and ident(2) in v.rows
+
+
+def test_conflict(view):
+    w = view
+    p = next(w.records.iterdir())
+    p.write_text(
+        p.read_text()
+        .replace("---\n", "---\n", 1)
+        .replace("Tuesday", "Sunday")
+        .replace("Thursday", "Sunday")
+    )
+    w.v.append([fact(78, "local")], w.v.head)
+    with pytest.raises(Conflict):
+        w.review()
+    with pytest.raises(Conflict):
+        w.plan()
+
+
+def test_inbox(view):
+    (view.inbox / "note.md").write_text("My draft")
+    a = next(iter(view.review()))
+    new = view.accept(a, view.proposal(a, at()), at)
+    assert not view.review()
+    p = correction(view.v, new, "New draft", at(), "Edited")
+    p.accept(view.v, lambda: at("06-06"))
+    with pytest.raises(Conflict):
+        p.accept(view.v, lambda: at("06-07"))
+
+
+@pytest.mark.recovery
+def test_demo():
+    demo()

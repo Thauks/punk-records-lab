@@ -1,0 +1,274 @@
+"""Owner-only terminal. The only context output on stdout is an approved packet."""
+
+import argparse
+import getpass
+import json
+import os
+import select
+import sys
+import warnings
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from .demo import demo
+from .edit import Proposal, correction, permissions
+from .model import check, now, resolve, uid
+from .obsidian import Workspace
+from .query import Index, approve, trace
+from .vault import Conflict, Denied, Integrity, Vault, safe
+
+
+def show(*items) -> None:
+    print(*items, file=sys.stderr, flush=True)
+
+
+def ask(prompt: str) -> str:
+    if not sys.stdin.isatty() or not sys.stderr.isatty():
+        raise Denied
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", getpass.GetPassWarning)
+        return getpass.getpass(prompt + " > ")
+
+
+def confirm(prompt: str) -> None:
+    if ask(prompt + " [type yes]") != "yes":
+        raise Denied
+
+
+def remote() -> str:
+    value = ask("Trusted absolute local path or credential-free SSH/HTTPS URL")
+    url = urlsplit(value)
+    check(
+        not url.password
+        and not url.query
+        and not url.fragment
+        and not any(c.isspace() for c in value)
+    )
+    if not url.scheme:
+        check(Path(value).is_absolute())
+        return str(safe(Path(value)))
+    check(
+        url.scheme in ("https", "ssh")
+        and url.hostname
+        and url.username in (None, "git")
+    )
+    return value
+
+
+def dates():
+    return ask("Effective UTC (blank now)") or None, ask(
+        "Knowledge cutoff UTC (blank now)"
+    ) or None
+
+
+def query(v: Vault, idx: Index, release: bool) -> None:
+    dest = ask("Destination")
+    e, k = dates()
+    q = ask("Literal terms or #record-uuid")
+    idx.select(dest, e, k)
+    v.guard(idx.head)
+    if not release:
+        show(json.dumps(idx.search(q)))
+        return
+    budget = int(ask("UTF-8 byte budget (default 512)") or 512)
+    pkt = idx.packet(q, budget)
+    if not pkt:
+        show("Insufficient approved evidence within budget.")
+        return
+    show("Destination", ascii(dest), "Preview", pkt.data.decode())
+    confirm("Release these exact bytes to stdout")
+    sys.stdout.buffer.write(approve(v, idx, pkt, q, budget, e, k, dest))
+    sys.stdout.flush()
+
+
+def edit(v: Vault, action: str) -> None:
+    if action == "policy":
+        i = ask("Record UUID")
+        grant = permissions(
+            v,
+            i,
+            ask("Replace destinations (space-separated, blank revokes all)").split(),
+        )
+        show(ascii(v.rows[i].value), grant.model_dump_json())
+        confirm("Replace all grants on this record, including historical queries")
+        v.append([grant], v.head)
+        return
+    if action == "add":
+        subject = ask("Subject UUID (blank creates one)") or uid()
+        predicate = ask("Predicate (lowercase slug)")
+        kind = ask("fact or note")
+    else:
+        i = ask("Record UUID")
+        show("Original", ascii(v.rows[i].value))
+    value = None if action == "withdraw" else ask("Reviewed value, never credentials")
+    effective = ask("Effective UTC, e.g. 2026-06-01T00:00:00Z")
+    evidence = ask("Source excerpt or digest")
+    p = (
+        Proposal(v.head, subject, predicate, kind, value, effective, evidence)
+        if action == "add"
+        else correction(v, i, value, effective, evidence)
+    )
+    show("Proposed", ascii(p))
+    confirm("Accept locally with no disclosure grants")
+    show("Record", p.accept(v))
+
+
+def notes(v: Vault, mode: str) -> None:
+    show(
+        "Use a dedicated unsynced directory. Plaintext, plugins and recovery snapshots may retain exported data."
+    )
+    w = Workspace(v, Path(ask("Workspace path")))
+    if mode == "review":
+        changes = w.review()
+        for a, (_, body) in changes.items():
+            show(a, ascii(body))
+        if not changes:
+            show("No changes")
+            return
+        if len(changes) > 1:
+            raise Conflict
+        a = next(iter(changes))
+        p = w.proposal(a, ask("Effective UTC"))
+        if p.parent:
+            show("Original", ascii(v.rows[p.parent].value))
+        show("Proposed", ascii(p))
+        confirm("Accept local-only revision and restore original history note")
+        show("Accepted locally", w.accept(a, p, now))
+        return
+    plan = w.plan()
+    for _, _, data in plan.values():
+        show(ascii(data.decode()))
+    if plan:
+        confirm("Write these plaintext history notes")
+        w.export(plan)
+    show("New notes", len(plan))
+
+
+def execute(args) -> None:
+    if args.action == "demo":
+        demo()
+        return
+    if not args.vault or not args.owner:
+        raise ValueError
+    path, state = args.vault, args.owner
+    action = args.action
+    if action == "init":
+        v = Vault.create(path, state)
+        show("Initialized. Protect and back up the separate owner directory.", v.head)
+        return
+    if action == "restore":
+        v = Vault.restore(path, state, remote())
+        show("Restore verified", v.head, len(v.rows), "records")
+        return
+    try:
+        v = Vault(path, state).open()
+    except FileNotFoundError:
+        raise
+    except Exception as exc:
+        raise Integrity from exc
+    if action == "verify":
+        show("Verified", v.head, len(v.rows), "records")
+    elif action == "backup":
+        v.backup(Path(ask("New bundle path")))
+        show("Bundle created", v.head)
+    elif action == "sync":
+        target = remote()
+        if args.mode == "push":
+            confirm("Push signed encrypted history to " + ascii(target))
+            v.push(target)
+            show("Remote head verified", v.head)
+        else:
+            v.fetch(target)
+            show("Fetched and verified", v.head)
+    elif action == "obsidian":
+        notes(v, args.mode)
+    elif action == "trace":
+        receipt = trace(v, ask("Citation"))
+        show(json.dumps(receipt))
+        for _, source, _ in receipt[-1]:
+            show(ascii(v.rows[source].value))
+    elif action == "history":
+        e, k = dates()
+        groups = resolve(v.rows, e or now(), k or now())
+        term = ask("Owner history filter by ID, predicate or value (blank all)")
+        for r in v.rows.values():
+            if (
+                term.casefold()
+                in " ".join([r.id, r.predicate, r.value or ""]).casefold()
+            ):
+                winners = groups.get((r.subject, r.predicate), [])
+                status = (
+                    "conflict"
+                    if len(winners) > 1
+                    else "active"
+                    if r in winners
+                    else "history"
+                )
+                show(status, json.dumps(r.model_dump()), v.revisions[r.id])
+    elif action in ("context", "session", "search"):
+        idx = Index(v.rows, v.head, v.revisions)
+        try:
+            if action != "session":
+                query(v, idx, action == "context")
+            else:
+                while True:
+                    show("Type search or lock (idle lock after 120 seconds)")
+                    if (
+                        not select.select([sys.stdin], [], [], 120)[0]
+                        or sys.stdin.readline().strip() != "search"
+                    ):
+                        break
+                    query(v, idx, False)
+        finally:
+            idx.close()
+    else:
+        edit(v, action)
+        show("Accepted locally", v.head)
+
+
+def parser():
+    p = argparse.ArgumentParser(prog="punk-records")
+    p.add_argument("--vault", type=Path, help="Bare encrypted Git directory")
+    p.add_argument(
+        "--owner", type=Path, help="Separate private key and checkpoint directory"
+    )
+    subs = p.add_subparsers(dest="action", required=True)
+    for action in [
+        "demo",
+        "init",
+        "verify",
+        "add",
+        "correct",
+        "withdraw",
+        "policy",
+        "search",
+        "context",
+        "session",
+        "history",
+        "trace",
+        "backup",
+        "restore",
+    ]:
+        subs.add_parser(action)
+    subs.add_parser("obsidian").add_argument("mode", choices=["export", "review"])
+    subs.add_parser("sync").add_argument("mode", choices=["fetch", "push"])
+    return p
+
+
+def main() -> int:
+    os.umask(0o077)
+    try:
+        execute(parser().parse_args())
+        return 0
+    except (Denied, KeyboardInterrupt, EOFError):
+        code, msg = 3, "Denied or cancelled"
+    except Conflict:
+        code, msg = 4, "Conflict. Reopen and review changes"
+    except Integrity:
+        code, msg = 5, "Verification or external operation failed"
+    except FileNotFoundError:
+        code, msg = 6, "Missing file or executable"
+    except Exception:  # noqa: BLE001 - redact all boundary failures
+        code, msg = 2, "Invalid input or unavailable operation"
+    show(msg)
+    return code
