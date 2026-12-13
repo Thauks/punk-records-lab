@@ -70,9 +70,17 @@ def dates():
 def query(v: Vault, idx: Index, release: bool) -> None:
     dest = ask("Destination")
     e, k = dates()
-    q = ask("Literal terms or #record-uuid")
+    q = ask("Literal terms, @predicate or #record-uuid")
     idx.select(dest, e, k)
     v.guard(idx.head)
+    if q.startswith("@"):
+        choices = idx.by_predicate(q[1:])
+        if choices:
+            for pos, (i, body) in enumerate(choices, 1):
+                show(pos, idx.rows[i].subject, ascii(body))
+            choice = int(ask("Select local subject by number"))
+            check(1 <= choice <= len(choices))
+            q = "#" + choices[choice - 1][0]
     if not release:
         show(json.dumps(idx.search(q)))
         return

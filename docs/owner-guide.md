@@ -90,3 +90,10 @@ See [architecture](./architecture.md), [skill](../skills/punk-records/SKILL.md),
 [contributing](../CONTRIBUTING.md) and [roadmap](./roadmap.md).
 
 Corrections inherit the original exclusive end. During CLI or Markdown review, leave the end blank to retain it, enter a new UTC end or type `open` to remove it. The start must precede the chosen end.
+
+### Finding a value you forgot
+
+Enter `@meeting day` to pick an eligible subject locally by number. The picker
+shows up to 50 matches. Only the approved value and citation go into the packet.
+Plain terms search values first and fall back to an exact predicate with spaces
+normalized to underscores. This does not interpret arbitrary questions.
