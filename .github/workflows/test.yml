@@ -1,0 +1,33 @@
+name: Synthetic acceptance
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.12", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+      - run: |
+          go install filippo.io/age/cmd/...@v1.4.0
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - run: |
+          python -m pip install -r requirements-dev.txt
+          python -m pip install --no-build-isolation .
+          age --version
+          git --version
+          ssh -V
+          ruff format --check .
+          ruff check .
+          python -m pytest -q
+          punk-records demo
+          python -m benchmarks.run --seed 42 --sizes 100

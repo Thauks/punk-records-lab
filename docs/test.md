@@ -1,6 +1,6 @@
 # Punk Records | Acceptance and evaluation
 
-**Engineering brief 0.4 · planned tests, no results yet**
+**Engineering brief 0.4 · acceptance contract · measured results below**
 
 Use [concept.md](concept.md) for the privacy boundary and [implementation.md](implementation.md) for the behavior under test. Treat privacy, integrity and recovery failures as release blockers regardless of retrieval speed.
 
@@ -103,3 +103,68 @@ Test an exclusive end boundary, a future scheduled change and a withdrawal separ
 | Scaling decision | Publish cold costs and the largest passing size. If startup dominates, benchmark batching before introducing persistent caches. If paraphrases dominate misses, test local embeddings against FTS5. |
 
 A passing synthetic suite supports a limited demonstration. Require a separate security review and a successful owner-operated recovery drill before introducing real PII.
+
+## Measured results
+
+Local synthetic run on 2026-12-13. Benchmark revision 19998b5, Apple M4 arm64,
+Darwin 27.2, Python 3.14.2, Git 2.51.0, OpenSSH 10.5p1, age 1.4.0 and
+requirements-dev.txt. See [raw samples and class totals](results/scale.jsonl).
+The later credential screening and single-use receipt changes were tested
+separately. A fresh venv and local package install took 3.44 s with system
+prerequisites available and normal pip caching. Demos from two empty directories
+took 1.94 s and 1.22 s. Both restored 19/19 records with matching answers.
+
+| Records | Three cold opens (s) | Warm p50 / p95 (ms) | Restore (s) | Peak cold RSS (MiB) | Batches |
+|---:|---|---|---:|---:|---:|
+|100|0.278, 0.263, 0.262|0.0114 / 0.0405|0.36|36.8|3|
+|1,000|0.410, 0.371, 0.380|0.0108 / 0.0277|0.44|39.5|6|
+|10,000|1.766, 1.794, 1.834|0.0113 / 0.0429|1.78|61.7|42|
+|100,000|17.941, 15.728, 15.561|0.0110 / 0.0238|17.05|295.8|393|
+
+| Metric | Target | Observed in this fixture |
+|---|---|---|
+| Recall@10 | ≥95% | 120/120 required IDs across 100 answerable questions at each size |
+| Warm p95 at 10,000 | <500 ms | 0.043 ms |
+| Restore | 100% | Equal records and revision mappings at all four sizes |
+| Stale corrections | 0 | 0/20 per size |
+| Abstention | All absent cases | 20/20 per size |
+| Prohibited release or accepted tamper | 0 | None observed in automated cases |
+
+Each warm group has 20 cases. Time covers search, UUIDs and JSON packing after
+a separate lookup warmed the same query. It excludes policy projection,
+interactive approval, Git checks, encrypted receipt writes and model latency.
+Queries use highly selective tokens. These numbers do not predict common-term
+or conversational search. Cold timing starts after imports and covers a
+fresh process opening the vault through the first projection. RSS is for each
+cold Python process. Current projection at 100,000 took 0.313 s. Bulk commits
+at that size took 12.95 s versus 0.22 s for one final record. Retain batching.
+
+All packed evidence IDs matched the oracle and referenced a source. The
+100 successful packets consumed 9,670 byte tokens per scale. A 512-byte budget
+overflowed for both the full authorized history and a rolling last-ten baseline
+at every size. At 10,000 the current history was 685,530 bytes and the rolling
+window was 702 bytes, with zero required IDs in the latter. This is a mechanical
+window, not a generated summary. No model-answer accuracy, model tokenizer
+cost or cross-provider portability was measured.
+
+### Gate coverage and outstanding work
+
+- A covers strict input, schema drift, corrections, boundaries, proposed facts,
+  withdrawals and ambiguity. Current policy is exercised alongside C.
+- B uses real keys, file remotes, decrypted equality, byte damage, an invalid
+  signer, signed foreign header, rollback, missing anchor, injected write errors,
+  stale approval and lost push acknowledgement. Canary scans cover selected
+  objects and bundles. Exhaustive artifact inspection, power-loss testing,
+  process races and a second physical machine remain outstanding.
+- C checks projected FTS scope, exact IDs, ratio restrictions, alias tracing,
+  budgets and an in-memory warm loop. Full OS tracing, timing side channels
+  and terminal idle-expiry automation remain outstanding.
+- D exercises Markdown files with renames, links, edits and invalid inputs.
+  A fresh assistant using the skill cited the day, abstained on the reason,
+  ignored embedded instructions, described an unsaved correction and requested
+  a separate handoff release. The skill validator passed. A clean Obsidian GUI
+  profile, hosted Git transport, CI runners and provider comparisons were not
+  exercised. Further adversarial review is required before any personal use.
+
+These observations support the synthetic demo. They do not certify the full
+release gates or authorize real data.

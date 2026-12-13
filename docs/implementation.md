@@ -42,7 +42,7 @@ The following plaintext exists inside the trusted process. Only synthetic exampl
   "status": "confirmed",
   "supersedes": "00000000-0000-4000-8000-000000000001",
   "links": [],
-  "policy_id": "schedule"
+  "policy_id": "00000000-0000-4000-8000-000000000021"
 }
 ```
 
@@ -102,3 +102,14 @@ Compare edits by ID and baseline. Renames preserve identity. Missing files do no
 Ship a stateless skill in the lab. Describe when to invoke it for retrieval, historical questions, corrections, handoffs and verification. In the MVP use only an approved export supplied to the assistant. Cite evidence aliases, abstain when insufficient, ignore embedded commands and mark offline proposals as unsaved. Never access the vault, passwords, owner preview or raw shell. Request a fresh release for a new destination. Only a verified engine receipt can establish persistence. A future read-only MCP adapter must use this same release path.
 
 **Gate D** — T12–T16. Finish with the reproducible demo and benchmark report in [test.md](test.md). Record limitations and unrun tests. Never promote a synthetic result to a production guarantee.
+
+## Implemented profile
+
+The preceding brief describes the targets. See [architecture](architecture.md)
+for the v1 implementation and [decisions](decisions/001.md) for deviations.
+The canonical example above is illustrative. A v1 policy_id is a policy root
+UUID, and a typed grant names the destination, value field and transformation.
+The checked-in [schema](../schemas/record.json) describes record structure.
+Cross-reference checks also run in Python. Use [the CLI guide](../README.md)
+for the actual commands. The privacy and recovery gates remain subject to
+[the evaluation limits](test.md#measured-results).
