@@ -1,12 +1,15 @@
 # Synthetic meeting calendar
 
-Run `punk-records demo`. The data generator in src/punk_records/fixture.py
-creates Mira Vale's calendar, job change, sibling, conflicting travel preferences,
-private explanation, proposed inference and financial ratio. expected.json
-is an independent oracle in the order used by tests/test_model.py. Fresh keys,
-signatures and aliases differ per run. No persistent demonstration identity exists.
+Follow the [demo setup](../../README.md#run-the-demo) and run `punk-records demo`.
+The [fixture](../../src/punk_records/fixture.py) uses fictional records,
+temporary keys and fresh citation aliases. The demo needs no personal vault,
+key provider or assistant.
 
-Selected output with one citation replaced for readability
+The demo checks three answers after recovery. The [six expected values](expected.json)
+belong to a separate [time-resolution test](../../tests/test_model.py) that
+also checks the boundaries of the correction.
+
+Here are selected lines with one citation abbreviated.
 
 ```text
 Current, retrospective, then known: Thursday Thursday Tuesday
