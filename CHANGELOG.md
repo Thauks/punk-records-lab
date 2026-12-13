@@ -1,5 +1,7 @@
 # Unreleased
 
+- Guide first-run setup, local session startup and recovery with `--lab`.
+- Generate host settings and a copy of the packaged skill for private review.
 - Adopt the [Apache License 2.0](LICENSE) and include it in Python distributions.
 - Distinguish similar choices in private recall and explain the 50-match limit locally.
 - Show the latest local grants alongside each fact in owner history.

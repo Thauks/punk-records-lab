@@ -164,6 +164,29 @@ Only the owner CLI takes these paths. Never put them in assistant settings.
 
 ## Recover and synchronize
 
+For a guided lab, run `punk-records --lab punk-lab backup` and enter a new
+bundle path outside the lab. Record the printed head independently. Protect
+a separate copy of the entire `punk-lab/owner` directory after the command
+finishes. Keep external keys in independent custody. A bundle alone cannot
+restore your data.
+
+For a drill, prepare a fresh private folder named `recovered` with just the
+matching protected owner copy at `recovered/owner`. Skip setup. Add
+`--keys DIR` before each action when using external keys.
+
+```sh
+punk-records --lab recovered restore
+punk-records --lab recovered verify
+punk-records --lab recovered history
+```
+
+Enter the absolute bundle path at restore. Compare the reported head and
+record count with your independent log. Check a known fact and recent
+citation privately. [Reconcile permissions](#reconcile-restored-permissions)
+before sharing. Keep the original lab intact and use one active writer.
+
+### Explicit paths and synchronization
+
 Use `records verify` and `records backup` with a new destination outside all
 three locations. Store the bundle independently of a **matching protected copy of
 the entire owner directory**, including the checkpoint. With external custody,
