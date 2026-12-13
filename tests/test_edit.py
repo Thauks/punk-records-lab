@@ -144,3 +144,20 @@ def test_changed_permissions(view):
     with pytest.raises(Conflict):
         Workspace(v, view.root).review()
     assert "Friday" in p.read_text()
+
+
+def test_independent_drafts(view):
+    for name in ("a.md", "b.md"):
+        (view.inbox / name).write_text("Same text")
+    changes = view.review()
+    assert len(changes) == 2
+    a = next(iter(changes))
+    view.accept(a, view.proposal(a, at()), at)
+    w = Workspace(view.v, view.root)
+    assert len(w.review()) == 1
+    b = next(iter(w.review()))
+    assert b != a
+    w.accept(b, w.proposal(b, at()), at)
+    (w.inbox / "a.md").rename(w.inbox / "renamed.md")
+    assert not Workspace(view.v, view.root).review()
+    assert len([r for r in view.v.rows.values() if r.predicate == "inbox"]) == 2
