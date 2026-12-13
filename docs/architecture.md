@@ -64,3 +64,8 @@ still score the full matching set.
 Version 2 encrypted receipts include the alias, effective UTC, knowledge
 cutoff and SHA-256 of the exact approved packet. A legacy null time is
 unknown. Neither query terms nor clock metadata enter the external packet.
+
+The persisted schema requires explicit IDs, version and UTC timestamp syntax.
+Python creation defaults are applied before serialization. Actual calendar
+validity, temporal ordering, source references, grants and lineage are also
+checked by the reader. The independent schema test is a development dependency.
