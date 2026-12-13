@@ -88,3 +88,5 @@ owner copy for old history and receipts. Use a new remote for the new root.
 
 See [architecture](./architecture.md), [skill](../skills/punk-records/SKILL.md),
 [contributing](../CONTRIBUTING.md) and [roadmap](./roadmap.md).
+
+Corrections inherit the original exclusive end. During CLI or Markdown review, leave the end blank to retain it, enter a new UTC end or type `open` to remove it. The start must precede the chosen end.
