@@ -13,7 +13,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from .demo import demo
-from .edit import Proposal, correction, permissions
+from .edit import Proposal, correction, permissions, reset_grants
 from .model import check, now, resolve, screen, uid
 from .obsidian import Workspace
 from .query import AmbiguousEvidence, Index, approve, trace
@@ -217,6 +217,9 @@ def execute(args) -> None:
     if action == "restore":
         v = Vault.restore(path, state, remote())
         show("Restore verified", v.head, len(v.rows), "records")
+        show(
+            "Policy freshness unknown. Local inspection only. Use reconcile before sharing."
+        )
         show(v.coverage())
         return
     try:
@@ -226,6 +229,33 @@ def execute(args) -> None:
     except Exception as exc:
         raise Integrity from exc
     if v.read_only and action not in reader_actions:
+        raise Denied
+    if action == "reconcile":
+        if v.reviewed:
+            show(
+                "Local review already complete. External freshness is not independently monitored."
+            )
+            return
+        decision = ask(
+            "Latest head from independent custody, or reset to revoke every grant"
+        )
+        if decision == "reset":
+            confirm(
+                "Revoke all previous grants in this copy and start with local-only access"
+            )
+            reset_grants(v)
+        else:
+            confirm("Confirm the checkpoint came from a current independent record")
+            v.reconcile(decision)
+        show("Local policy review complete", v.head)
+        return
+    if (
+        not v.reviewed
+        and action not in reader_actions
+        and action != "backup"
+        and not (action == "sync" and args.mode == "fetch")
+    ):
+        show("Policy freshness unknown. Reconcile before writing or sharing.")
         raise Denied
     if action == "rotate":
         new_path, new_state = (
@@ -248,6 +278,11 @@ def execute(args) -> None:
         )
     elif action == "verify":
         show("Verified", v.head, len(v.rows), "records")
+        show(
+            "Policy review complete locally. External freshness unmonitored."
+            if v.reviewed
+            else "Policy freshness unknown. Reconcile before disclosure."
+        )
         show(v.coverage())
     elif action == "backup":
         v.backup(Path(ask("New bundle path")))
@@ -343,6 +378,7 @@ def parser():
         "trace",
         "backup",
         "restore",
+        "reconcile",
     ]:
         subs.add_parser(action)
     subs.add_parser("obsidian").add_argument("mode", choices=["export", "review"])
