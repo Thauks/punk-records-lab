@@ -1,6 +1,6 @@
 # Release path
 
-1. Reproduce installation on Linux and recover on an independently provisioned
+1. Repeat the hosted Linux checks on release candidates and recover on an independently provisioned
    machine. Test a disposable Obsidian profile and hosted private Git transport.
 2. Review key custody, signing trust, hostile filesystem races, crash consistency,
    credential redaction, policy composition and freshness with independent reviewers.

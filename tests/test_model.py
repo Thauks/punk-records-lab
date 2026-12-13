@@ -116,6 +116,9 @@ def test_persisted_schema_contract():
     created = Record.model_validate_json(json.dumps(record))
     data = created.model_dump(mode="json")
     assert validate_json(data) == data
+    for invalid in ("extra" + data["recorded_at"], data["recorded_at"] + "extra"):
+        with pytest.raises(fastjsonschema.JsonSchemaException):
+            validate_json(data | {"recorded_at": invalid})
     assert Record.parse(json.dumps(data)) == created
     for obj in [
         {k: v for k, v in data.items() if k != missing}
