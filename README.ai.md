@@ -1,6 +1,6 @@
 # Punk Records for AI assistants
 
-[Human README](README.md) · [Companion skill](skills/punk-records/SKILL.md) · [Contributor instructions](AGENTS.md)
+[Human README](README.md) · [Companion skill](skills/punk-records/SKILL.md) · [Contributor instructions](AGENTS.md) · [Apache License 2.0](LICENSE)
 
 **Fictional data only.** Follow the [skill](skills/punk-records/SKILL.md)
 for knowledge requests. Follow [the development workflow](#working-on-the-engine)

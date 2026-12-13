@@ -5,6 +5,10 @@ and use a fresh Python environment. Keep temporary vaults outside checkouts.
 Use fictional data, disposable keys and local remotes only. Never publish
 private logs, exports or credentials. Follow [SECURITY.md](SECURITY.md).
 
+Punk Records uses the [Apache License 2.0](LICENSE). Submit only material
+you have the right to contribute under those terms. Preserve applicable
+third-party notices.
+
 ## Keep the change small
 
 Branch from current `develop` using `fix/<issue>-<slug>`, `feat/<issue>-<slug>`
