@@ -107,3 +107,6 @@ Inbox review lists files independently and accepts one selection per pass.
 An unchanged rename is recognized when unambiguous. For ambiguous renames
 or legacy digest-only matches, compare owner history before moving previously
 accepted files outside Inbox. Keep private backups during reconciliation.
+
+Identical approved values across distinct records require separate scoped
+exports. Use `@predicate` and choose the subject or specify its exact record.
