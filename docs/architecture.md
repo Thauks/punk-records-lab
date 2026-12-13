@@ -60,3 +60,7 @@ Text previews keep the first 50 hits. Context scans stable pages of 50 up to
 250 ranked candidates and probes one more to detect exhaustion. A local hint
 reports incomplete work. Predicate selection stays capped at 50. SQLite may
 still score the full matching set.
+
+Version 2 encrypted receipts include the alias, effective UTC, knowledge
+cutoff and SHA-256 of the exact approved packet. A legacy null time is
+unknown. Neither query terms nor clock metadata enter the external packet.

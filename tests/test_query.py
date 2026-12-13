@@ -212,3 +212,37 @@ def test_scan_budget(count):
         )
     else:
         assert pkt is None and idx.scan_limited
+
+
+def test_scope_receipt(tmp_path):
+    from punk_records.query import encode
+    from punk_records.vault import atomic, digest
+
+    v = Vault.create(tmp_path / "data", tmp_path / "keys")
+    v.append(sample(), v.head)
+    d = "assistant-demo"
+    idx = Index(v.rows, v.head, v.revisions, at)
+    for day in ("06-02", "06-05"):
+        idx.select(d, at(day), at())
+        pkt = idx.packet("Thursday")
+        approve(v, idx, pkt, "Thursday", 512, at(day), at(), d)
+        alias = pkt.refs[0][0]
+        receipt = trace(v, alias)
+        assert receipt[4]["effective"] == at(day) and receipt[4]["known"] == at()
+        assert receipt[4]["packet_sha256"] == digest(pkt.data)
+        assert at(day).encode() not in pkt.data
+    legacy = receipt[:4] + receipt[-1:]
+    atomic(v.state / (alias + ".age"), v.encrypt(encode(legacy)))
+    assert trace(v, alias)[4]["effective"] is None
+
+
+def test_approval_boundary(tmp_path):
+    v = Vault.create(tmp_path / "data", tmp_path / "keys")
+    v.append(sample(), v.head)
+    t = [at("06-02")]
+    idx = Index(v.rows, v.head, v.revisions, lambda: t[0])
+    idx.select("assistant-demo")
+    pkt = idx.packet("Tuesday")
+    t[0] = at()
+    with pytest.raises(ValueError):
+        approve(v, idx, pkt, "Tuesday", 512, None, None, "assistant-demo")

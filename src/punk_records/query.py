@@ -9,7 +9,7 @@ from decimal import Decimal
 from itertools import islice
 
 from .model import Record, check, instant, now, resolve, uid
-from .vault import Vault, atomic, private
+from .vault import Vault, atomic, digest, private
 
 
 def encode(obj) -> bytes:
@@ -62,6 +62,9 @@ class Packet:
     head: str
     data: bytes
     refs: tuple[tuple[str, str], ...]
+    effective: str
+    known: str
+    requested: tuple[str | None, str | None]
 
 
 class Index:
@@ -112,8 +115,10 @@ class Index:
         self.policy = None
 
     def select(self, dest: str, e: str | None = None, k: str | None = None) -> None:
+        self.requested = (e, k)
         stamp = self.clock()
         e, k = instant(e or stamp), instant(k or stamp)
+        self.effective, self.known = e, k
         key = (
             dest,
             bisect.bisect(self.boundaries, e),
@@ -206,7 +211,13 @@ class Index:
         if not refs:
             return None
         return Packet(
-            self.view[0], self.head, encode({"evidence": claims}), tuple(refs)
+            self.view[0],
+            self.head,
+            encode({"evidence": claims}),
+            tuple(refs),
+            self.effective,
+            self.known,
+            self.requested,
         )
 
 
@@ -223,7 +234,17 @@ def approve(
     with v.locked():
         v.guard(preview.head)
         check(preview.destination == destination and destination != "obsidian")
+        check((e, k) == preview.requested and index.head == preview.head)
         index.select(destination, e, k)
+        # Re-evaluate current defaults, preserving the original preview instants.
+        check(
+            index.view[1:]
+            == (
+                bisect.bisect(index.boundaries, preview.effective),
+                bisect.bisect(index.boundaries, preview.known),
+            )
+        )
+        index.effective, index.known = preview.effective, preview.known
         # Rebuild using the preview aliases, including when earlier hits were oversized.
         mapping = {i: cite for cite, i in preview.refs}
         check(all(re.fullmatch("[0-9a-f-]{36}", a) for a, _ in preview.refs))
@@ -240,6 +261,13 @@ def approve(
                 preview.head,
                 destination,
                 index.policy.latest[r.policy_id].id,
+                {
+                    "version": 2,
+                    "effective": preview.effective,
+                    "known": preview.known,
+                    "packet_sha256": digest(preview.data),
+                    "alias": alias,
+                },
                 evidence,
             ]
             atomic(v.state / (alias + ".age"), v.encrypt(encode(receipt)))
@@ -250,6 +278,14 @@ def trace(v: Vault, alias: str):
     check(re.fullmatch("[0-9a-f-]{36}", alias))
     receipt = json.loads(v.decrypt(private(v.state / (alias + ".age")).read_bytes()))
     check(receipt[0] == v.vault)
+    if len(receipt) == 5:
+        receipt.insert(4, {"version": 1, "effective": None, "known": None})
+    else:
+        check(
+            len(receipt) == 6
+            and receipt[4]["version"] == 2
+            and receipt[4]["alias"] == alias
+        )
     for i, source, rev in receipt[-1]:
         check(v.revisions[i] == rev and v.rows[i].source_id == source)
     return receipt
