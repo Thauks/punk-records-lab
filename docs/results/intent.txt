@@ -1,0 +1,4 @@
+predicate 2 / 2
+paraphrase 0 / 2
+absent 2 / 2
+restricted 2 / 2
