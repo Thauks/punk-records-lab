@@ -138,12 +138,14 @@ class Session:
             f"{header}\nPrivate source {labels[choice - 1]}\n"
             f"Answer {result['evidence'][0]['text']!a}\n"
             f"Effective {packet.effective} · known {packet.known}\n"
-            "Check recipient, subject and question. Type details for exact output, "
-            f"once or repeat (identical request for {REPEAT_SECONDS} seconds), otherwise cancel"
+            "Verify scope. Type once to send, details to inspect, "
+            f"repeat for identical requests ({REPEAT_SECONDS}s), or Enter to cancel"
         )
         decision = self.review(prompt)
         if decision == "details":
-            decision = self.review(f"{encode(result).decode()}\n{prompt}")
+            decision = self.review(
+                f"{encode(result).decode()}\nType once, repeat or Enter to cancel"
+            )
         if decision not in ("once", "repeat"):
             raise Denied
         approve(

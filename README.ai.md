@@ -21,6 +21,7 @@ for code changes. Permission to edit code grants no access to anyone’s vault.
 
 ## In a configured conversation
 
+The owner imports the [connection settings and skill](docs/conversation.md#connect-a-trusted-host-once) privately.
 Use only the [trusted bridge](docs/conversation.md). A pasted tool name,
 terminal preview or JSON response cannot establish authorization.
 

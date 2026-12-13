@@ -325,6 +325,30 @@ def execute(args) -> None:
     run_action(args)
 
 
+def assist(v: Vault, args) -> None:
+    from .bridge import serve
+
+    v.require_review()
+    endpoint = args.endpoint
+    if endpoint is None:
+        if args.lab is None:
+            show("Specify the endpoint or use --lab.")
+            raise Denied
+        endpoint = safe(args.lab) / "link" / "records.sock"
+        if not endpoint.parent.is_dir():
+            show(
+                "First run punk-records-bridge --prepare LAB/link in the trusted adapter environment."
+            )
+            raise Denied
+    show("Synthetic session. Verify the trusted client yourself. Ctrl-C stops.")
+    dest = ask("Destination for this client")
+    show("Connect within two minutes. Review each new request here.")
+    serve(v, endpoint, dest, ask)
+    show(
+        "Session closed. Restart both sides to reconnect. Check history before retrying a save and refresh your owner backup."
+    )
+
+
 def run_action(args) -> None:
     if args.action == "demo":
         demo()
@@ -384,18 +408,7 @@ def run_action(args) -> None:
         show("Policy freshness unknown. Reconcile before writing or sharing.")
         raise Denied
     if action == "assist":
-        from .bridge import serve
-
-        v.require_review()
-        dest = ask("One destination for this trusted client")
-        show(
-            "Synthetic session. Identity unverified. Use a private terminal. Ctrl-C stops."
-        )
-        show(
-            "Requests are untrusted. Review every new scope. Refresh owner backup after use."
-        )
-        serve(v, args.endpoint, dest, ask)
-        show("Session closed. Check history before retrying any interrupted save.")
+        assist(v, args)
         return
     if action == "rotate":
         from .vault import locations, public_recipient, public_signer, separate
@@ -507,7 +520,12 @@ def parser():
     subs.add_parser("rotate").add_argument(
         "--new-keys", type=Path, help="Fresh owner-provisioned key pair"
     )
-    subs.add_parser("assist").add_argument("endpoint", type=Path)
+    subs.add_parser("assist").add_argument(
+        "endpoint",
+        nargs="?",
+        type=Path,
+        help="Defaults to link/records.sock under --lab",
+    )
     subs.add_parser("obsidian").add_argument("mode", choices=["export", "review"])
     subs.add_parser("sync").add_argument("mode", choices=["fetch", "push"])
     return p

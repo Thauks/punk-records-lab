@@ -3,6 +3,8 @@
 import argparse
 import asyncio
 import logging
+import os
+import sys
 from pathlib import Path
 
 from .bridge import LIMIT, UNAVAILABLE
@@ -10,7 +12,7 @@ from .memory import Memory
 from .model import check, loads
 from .query import encode
 from .recall import Recall
-from .vault import private
+from .vault import atomic, private, safe, separate
 
 
 async def run(endpoint: Path) -> None:
@@ -78,14 +80,57 @@ async def run(endpoint: Path) -> None:
             writer.close()
 
 
+def prepare(folder: Path) -> None:
+    """Export a host snippet and the installed skill without contacting a host."""
+    from importlib.resources import files
+    from importlib.util import find_spec
+
+    if find_spec("mcp") is None:
+        raise ImportError
+    folder = safe(folder)
+    separate(folder)
+    endpoint = folder / "records.sock"
+    if len(os.fsencode(endpoint)) > 103:
+        raise ValueError("socket path too long")
+    adapter = Path(sys.executable).with_name("punk-records-bridge")
+    check(adapter.is_absolute() and adapter.is_file() and os.access(adapter, os.X_OK))
+    skill = files("punk_records_skill").joinpath("SKILL.md").read_bytes()
+    server = {"command": str(adapter), "args": [str(endpoint)]}
+    folder.mkdir(mode=0o700)
+    (folder / "punk-records").mkdir(mode=0o700)
+    atomic(folder / "punk-records" / "SKILL.md", skill)
+    atomic(
+        folder / "mcp.json", encode({"mcpServers": {"punk-records": server}}) + b"\n"
+    )
+    print(
+        "Review mcp.json and import only the punk-records skill folder in a trusted tool-only host. Keep the parent private.",
+        file=sys.stderr,
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("endpoint", type=Path)
+    parser.add_argument(
+        "--prepare",
+        action="store_true",
+        help="Create a fresh private host kit instead of connecting",
+    )
+    parser.add_argument(
+        "path", type=Path, help="Socket path, or new folder with --prepare"
+    )
     args = parser.parse_args()
     logging.disable(logging.CRITICAL)
     try:
-        asyncio.run(run(args.endpoint))
+        if args.prepare:
+            prepare(args.path)
+            return
+        asyncio.run(run(args.path))
     except ImportError:
         parser.exit(2, "Install the optional bridge extra.\n")
     except (Exception, KeyboardInterrupt):  # noqa: BLE001 - redact adapter failures
+        if args.prepare:
+            parser.exit(
+                1,
+                "Use a fresh, short, physical directory outside Git and check the adapter installation.\n",
+            )
         parser.exit(1, "Bridge stopped.\n")

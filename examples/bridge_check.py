@@ -1,7 +1,9 @@
 """Offline synthetic MCP round trip, run with the bridge extra installed."""
 
 import asyncio
+import json
 import os
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -15,8 +17,8 @@ from punk_records.vault import Vault
 
 
 async def exercise(endpoint: Path, *, resume: bool = False) -> None:
-    adapter = Path(sys.executable).with_name("punk-records-bridge")
-    transport = StdioServerParameters(command=str(adapter), args=[str(endpoint)])
+    config = json.loads((endpoint.parent / "mcp.json").read_text())
+    transport = StdioServerParameters(**config["mcpServers"]["punk-records"])
     async with stdio_client(transport) as streams, ClientSession(*streams) as client:
         await client.initialize()
         tools = await client.list_tools()
@@ -90,13 +92,30 @@ async def session(
     assert len(prompts) == len(decisions) and not endpoint.exists()
 
 
+def prepare(root: Path) -> Path:
+    folder = root / "link"
+    endpoint = folder / "records.sock"
+    adapter = Path(sys.executable).with_name("punk-records-bridge")
+    command = [adapter, "--prepare", folder]
+    result = subprocess.run(command, capture_output=True, check=True)
+    assert not result.stdout and folder.stat().st_mode & 0o077 == 0
+    server = {"command": str(adapter), "args": [str(endpoint)]}
+    assert json.loads((folder / "mcp.json").read_text()) == {
+        "mcpServers": {"punk-records": server}
+    }
+    source = Path(__file__).resolve().parents[1] / "skills/punk-records/SKILL.md"
+    assert (folder / "punk-records/SKILL.md").read_bytes() == source.read_bytes()
+    assert subprocess.run(command, capture_output=True, check=False).returncode != 0
+    return endpoint
+
+
 async def main():
     os.umask(0o077)
     with tempfile.TemporaryDirectory() as base:
         root = Path(base).resolve()
         v = Vault.create(root / "data", root / "owner")
         v.append(sample(), v.head)
-        endpoint = root / "pipe"
+        endpoint = prepare(root)
         await session(
             v, endpoint, ["once", "repeat", "cancel", "save", "save-review", "allow"]
         )
