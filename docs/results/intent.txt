@@ -1,4 +1,7 @@
 predicate 2 / 2
-paraphrase 2 / 2
-absent 2 / 2
+paraphrase 4 / 4
+absent 3 / 3
 restricted 2 / 2
+field-only first 1 / 6
+ranked first 6 / 6
+ranked top three 6 / 6

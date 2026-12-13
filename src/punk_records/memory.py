@@ -6,7 +6,7 @@ from pydantic import Field, model_validator
 
 from .edit import Proposal, correction, permissions
 from .model import ID, Name, Strict, Time, check, resolve, screen, uid
-from .query import Index
+from .query import ASSISTANT_SOURCE, Index
 from .recall import Label, Prompt, Session
 from .vault import Denied
 
@@ -31,7 +31,7 @@ def propose(session: Session, request: Memory) -> dict[str, str]:
     v.require_review()
     v.guard(session.index.head)
     effective = request.effective or session.clock()
-    source = f"Reviewed assistant suggestion for {request.subject}"
+    source = ASSISTANT_SOURCE + request.subject
     description = "New independent subject"
     if request.replaces:
         approval = session.current()

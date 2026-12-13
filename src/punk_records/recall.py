@@ -8,7 +8,7 @@ from typing import Annotated
 from pydantic import Field, model_validator
 
 from .model import Name, Strict, Time, check, loads, now, screen
-from .query import Index, Packet, approve, encode
+from .query import Index, Packet, approve, encode, known_field
 from .vault import Denied, Vault
 
 ANSWER_BYTES = 1024
@@ -41,7 +41,7 @@ def preview(text: str) -> str:
 class Recall(Strict):
     subject: Label
     question: Label
-    predicate: Name
+    predicate: Name | None = None
     effective: Time | None = None
     known: Time | None = None
 
@@ -51,6 +51,7 @@ class Recall(Strict):
         check(self.subject.isprintable() and self.question.isprintable())
         screen(self.subject)
         screen(self.question)
+        check(self.predicate or known_field(self.question))
         check((self.effective is None) == (self.known is None))
         return self
 
@@ -116,14 +117,15 @@ class Session:
         v.require_review()
         v.guard(idx.head)
         idx.select(self.destination, request.effective, request.known)
-        choices = idx.by_predicate(request.predicate)
+        field = request.predicate or known_field(request.question)
+        choices = idx.ranked(request.subject, field, request.question)
         if len(choices) >= idx.PICK_LIMIT:
             raise PickerFull
         if not choices:
             raise Denied
         header = (
             f"Request from {self.destination!a} for {request.subject!a}\n"
-            f"{request.question!a} · field {request.predicate}"
+            f"{request.question!a} · field {field}"
         )
         sources = [preview(v.rows[v.rows[i].source_id].value) for i, _ in choices]
         labels = [

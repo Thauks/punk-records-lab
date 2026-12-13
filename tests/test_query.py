@@ -309,3 +309,48 @@ def test_invalid_clock_discards_previous_selection():
         assert idx.search("Thursday") == [(ident(2), "Thursday")]
     finally:
         idx.close()
+
+
+def test_subject_filter_precedes_limit_and_respects_visibility():
+    from punk_records.query import ASSISTANT_SOURCE
+
+    source, grant = sample()[:2]
+    rows = [grant]
+    for i in range(60):
+        group = ident(300 + i)
+        src = source.model_copy(
+            update={
+                "id": ident(100 + i),
+                "subject": group,
+                "origin": "import",
+                "value": ASSISTANT_SOURCE + f"Team {i}",
+            }
+        )
+        rows.extend(
+            [
+                src,
+                fact(
+                    200 + i,
+                    f"Day {i}",
+                    source_id=src.id,
+                    subject=group,
+                    policy_id=grant.id,
+                    assertion="import",
+                ),
+            ]
+        )
+    idx = index(rows)
+    try:
+        idx.select("assistant-demo")
+        assert len(idx.by_predicate("meeting_day")) == 50
+        assert idx.ranked("team  59", "meeting_day", "weekday") == [
+            (ident(259), "Day 59")
+        ]
+        assert not idx.ranked("Team", "meeting_day", "weekday")
+        assert not idx.search("Reviewed assistant suggestion")
+        idx.select("other")
+        assert not idx.ranked("Team 59", "meeting_day", "weekday")
+        idx.select("assistant-demo", at("05-01", "01:00"), at("05-01", "02:00"))
+        assert not idx.ranked("Team 59", "meeting_day", "weekday")
+    finally:
+        idx.close()

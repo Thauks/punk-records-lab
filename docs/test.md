@@ -193,10 +193,10 @@ Commit and ciphertext batch counts vary together. Batched Git reads merit
 measurement before any cache. No integrity check was disabled.
 
 Run `python -m benchmarks.intent` for the [small question set](results/intent.txt).
-Both predicate lookups and both supported calendar phrases now pass.
-The original baseline missed both paraphrases. The absent and restricted
-groups still abstain. CI compares the diagnostic with the checked-in result.
-These eight cases do not establish general language accuracy.
+The diagnostic checks predicate and calendar phrasing, abstention on absent
+and restricted facts, and first and top-three placement on six synthetic
+decision questions. CI compares against the checked-in result. These cases
+do not establish general language accuracy.
 
 ## Integrated recovery drill
 
