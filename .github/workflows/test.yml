@@ -31,3 +31,7 @@ jobs:
           python -m pytest -q
           punk-records demo
           python -m benchmarks.run --seed 42 --sizes 100
+      - name: Exercise optional local MCP bridge
+        run: |
+          python -m pip install --no-build-isolation '.[bridge]'
+          python examples/bridge_check.py
