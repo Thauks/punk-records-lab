@@ -185,5 +185,30 @@ def test_predicate_lookup():
 def test_duplicate_hit_same_claim(monkeypatch):
     idx = index(sample())
     idx.select("assistant-demo")
-    monkeypatch.setattr(idx, "search", lambda q: [(ident(2), "Thursday")] * 2)
+    monkeypatch.setattr(idx, "candidates", lambda q: [(ident(2), "Thursday")] * 2)
     assert len(idx.packet("Thursday").refs) == 1
+
+
+@pytest.mark.parametrize("count", [50, 250])
+def test_scan_budget(count):
+    rows = sample() + [
+        fact(
+            i,
+            "atlas " + ("x" * 300 if i < count + 100 else "ok"),
+            subject=ident(i),
+            policy_id=ident(21),
+        )
+        for i in range(100, 101 + count)
+    ]
+    idx = index(rows)
+    idx.select("assistant-demo")
+    assert len(idx.search("atlas")) == 50
+    pkt = idx.packet("atlas", 128)
+    if count == 50:
+        assert (
+            len(pkt.data) <= 128
+            and pkt.refs[0][1] == ident(150)
+            and not idx.scan_limited
+        )
+    else:
+        assert pkt is None and idx.scan_limited
