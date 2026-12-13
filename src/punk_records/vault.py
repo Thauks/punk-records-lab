@@ -109,60 +109,107 @@ def git_init(path: Path) -> None:
     run("git", "init", "--bare", "--template=", "--initial-branch=main", path)
 
 
+def key_file(path: Path) -> Path:
+    check(private(path).is_file())
+    return path
+
+
+def public_signer(path: Path) -> bytes:
+    # Drop comments supplied by the custodian. Only Ed25519 is supported.
+    kind, key, *_ = run("ssh-keygen", "-y", "-P", "", "-f", key_file(path)).split()
+    check(kind == b"ssh-ed25519")
+    return kind + b" " + key
+
+
+def public_recipient(path: Path) -> str:
+    recipient = run("age-keygen", "-y", key_file(path)).decode().strip()
+    check(re.fullmatch(r"age1[a-z0-9]{58}", recipient))
+    return recipient
+
+
+def locations(path: Path, state: Path, keys: Path | None) -> tuple[Path, ...]:
+    """Disjoint vault and owner paths, with the key directory always last."""
+    paths = (safe(path), safe(state))
+    if keys is not None:
+        keys = private(safe(keys))
+        check(keys.is_dir())
+        paths += (keys,)
+    separate(*paths)
+    return paths
+
+
 class Vault:
     @classmethod
-    def create(cls, path: Path, state: Path):
-        path, state = safe(path), safe(state)
-        separate(path, state)
+    def create(cls, path: Path, state: Path, *, keys: Path | None = None):
+        paths = locations(path, state, keys)
+        path, state = paths[:2]
         check(not path.exists() and not state.exists())
-        state.mkdir(mode=0o700)
-        run("age-keygen", "-pq=false", "-o", state / "identity")
-        run(
-            "ssh-keygen",
-            "-q",
-            "-t",
-            "ed25519",
-            "-N",
-            "",
-            "-C",
-            "owner",
-            "-f",
-            state / "sign",
-        )
-        pub = (state / "sign.pub").read_text().strip()
-        atomic(state / "allowed", ("owner " + pub + "\n").encode())
-        recipient = run("age-keygen", "-y", state / "identity").decode().strip()
+        if keys is None:
+            state.mkdir(mode=0o700)
+            run("age-keygen", "-pq=false", "-o", state / "identity")
+            run(
+                "ssh-keygen",
+                "-q",
+                "-t",
+                "ed25519",
+                "-N",
+                "",
+                "-C",
+                "owner",
+                "-f",
+                state / "sign",
+            )
+        root = paths[-1]
+        recipient = public_recipient(root / "identity")
+        signer = public_signer(root / "sign")
+        if keys is not None:
+            state.mkdir(mode=0o700)
+        allowed = b"owner " + signer + b"\n"
+        atomic(state / "allowed", allowed)
         atomic(
             state / "anchor",
-            json.dumps(
-                [uid(), recipient, digest((state / "allowed").read_bytes()), ZERO]
-            ).encode(),
+            json.dumps([uid(), recipient, digest(allowed), ZERO]).encode(),
         )
         git_init(path)
-        v = cls(path, state)
+        v = cls(path, state, keys=keys)
         v.append([], ZERO, initial=True)
         v._mark_reviewed()
         return v
 
-    def __init__(self, path: Path, state: Path, *, read_only: bool = False):
-        self.path, self.state = private(safe(path)), private(safe(state))
+    def __init__(
+        self,
+        path: Path,
+        state: Path,
+        *,
+        read_only: bool = False,
+        keys: Path | None = None,
+    ):
+        self.locations = locations(path, state, keys)
+        self.path, self.state = map(private, self.locations[:2])
         check(not any(p.is_symlink() for p in self.path.rglob("*")))
-        separate(self.path, self.state)
-        self.identity = private(self.state / "identity")
-        self.sign = safe(self.state / "sign")
+        if keys is not None:
+            check(
+                not any(
+                    safe(self.state / name).exists() for name in ("identity", "sign")
+                )
+            )
+        root = self.locations[-1]
+        self.identity = root / "identity"
+        self.sign = safe(root / "sign")
         self.read_only = not self.sign.exists()
         if read_only and not self.read_only:
             raise Denied
-        if not self.read_only:
-            private(self.sign)
         self.allowed = private(self.state / "allowed")
         self.anchor = private(self.state / "anchor")
         self.vault, self.recipient, self.pin, self.checkpoint = loads(
             self.anchor.read_bytes()
         )
-        check(digest(self.allowed.read_bytes()) == self.pin)
+        allowed = self.allowed.read_bytes()
+        check(digest(allowed) == self.pin)
+        if not self.read_only:
+            check(allowed.split()[:3] == [b"owner", *public_signer(self.sign).split()])
         check(run("age-keygen", "--version").strip() == b"v1.4.0")
-        check(run("age-keygen", "-y", self.identity).decode().strip() == self.recipient)
+        check(public_recipient(self.identity) == self.recipient)
         check(run("age", "--version").strip() == b"v1.4.0")
         self.head = ZERO
         self.rows = {}
@@ -416,7 +463,7 @@ class Vault:
     def backup(self, target: Path) -> None:
         self.require_writer()
         target = safe(target)
-        separate(self.path, self.state, target)
+        separate(*self.locations, target)
         check(not target.exists())
         with self.locked():
             self.guard(self.head)
@@ -462,10 +509,10 @@ class Vault:
             )
 
     @classmethod
-    def restore(cls, path: Path, state: Path, remote: str):
+    def restore(cls, path: Path, state: Path, remote: str, *, keys: Path | None = None):
         path = safe(path)
-        separate(path, safe(state))
+        locations(path, state, keys)
         git_init(path)
-        v = cls(path, state)
+        v = cls(path, state, keys=keys)
         v.fetch(remote, fresh=True)
         return v
