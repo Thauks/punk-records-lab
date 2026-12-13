@@ -92,6 +92,8 @@ def query(v: Vault, idx: Index, release: bool) -> None:
             "Different records share this value. Use @predicate to select a subject or #record-uuid for separate releases."
         )
         raise Conflict from None
+    if idx.scan_limited:
+        show("Local work limit reached. Refine the query for a more complete search.")
     if not pkt:
         show("Insufficient approved evidence within budget.")
         return
