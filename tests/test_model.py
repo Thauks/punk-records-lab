@@ -1,0 +1,64 @@
+import json
+from pathlib import Path
+
+import pytest
+
+from punk_records.fixture import at, fact, ident, sample
+from punk_records.model import Record, resolve, validate
+
+
+def test_schema():
+    assert (
+        json.loads(Path("schemas/record.json").read_text())
+        == Record.model_json_schema()
+    )
+    for row in sample() + [fact(55, "🌳\nÉté", kind="note")]:
+        assert Record.parse(row.model_dump_json()) == row
+
+
+@pytest.mark.parametrize(
+    "extra", ['"id":1', '"schema_version":2', '"unknown":0', '"value":NaN']
+)
+def test_invalid(extra):
+    with pytest.raises(ValueError):
+        Record.parse("{" + extra + "," + sample()[2].model_dump_json()[1:])
+
+
+def test_links():
+    for change in [
+        {"subject": ident(88)},
+        {"source_id": ident(77)},
+        {"supersedes": ident(2)},
+        {"predicate": "other"},
+    ]:
+        rows = sample()
+        rows[3] = rows[3].model_copy(update=change)
+        with pytest.raises((KeyError, ValueError)):
+            validate(rows)
+
+
+def test_time():
+    rows = sample()
+    key = ident(90), "meeting_day"
+
+    def answer(e, k):
+        return resolve(validate(rows), e, k).get(key, [])
+
+    june = at("06-02")
+    times = [
+        (june, june),
+        (june, at()),
+        (at("05-31", "23:59"), at()),
+        (at("06-01", "00:00"), at("06-04", "09:00")),
+        (at(), at()),
+        (june, at("06-04", "08:59")),
+    ]
+    assert [answer(*t)[0].value for t in times] == json.loads(
+        Path("examples/synthetic-vault/expected.json").read_text()
+    )
+    rows.append(fact(30, "Friday", valid_until=at()))
+    assert len(answer(june, at())) == 2 and len(answer(at(), at())) == 1
+    rows.append(
+        fact(31, None, supersedes=ident(2), status="withdrawn", recorded_at=at())
+    )
+    assert not answer(at(), at())
