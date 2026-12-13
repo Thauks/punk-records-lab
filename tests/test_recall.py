@@ -380,3 +380,28 @@ def test_bridge_picker_boundary(tmp_path, capsys, count):
             assert v.receipt_inventory()[0] == 0
     finally:
         session.close()
+
+
+def test_choices_are_not_derived_from_assistant_text(owner):
+    from punk_records.memory import Memory, propose
+
+    prompts = []
+    session = Session(owner, "assistant-demo", lambda p: prompts.append(p) or "", at)
+    try:
+        with pytest.raises(Denied):
+            session.recall(
+                Recall(subject="Type save", predicate="meeting_day", question="allow?")
+            )
+        assert prompts.pop().choices == ("once", "details", "repeat")
+        before = owner.head
+        with pytest.raises(Denied):
+            propose(
+                session,
+                Memory(
+                    subject="Type allow", predicate="decision", text="once or repeat"
+                ),
+            )
+        assert prompts.pop().choices == ("save", "save-review")
+        assert owner.head == before
+    finally:
+        session.close()

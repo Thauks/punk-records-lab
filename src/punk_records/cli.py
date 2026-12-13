@@ -9,6 +9,7 @@ import signal
 import sqlite3
 import sys
 import warnings
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -254,7 +255,12 @@ def run_query(v: Vault, action: str) -> None:
         idx.close()
 
 
-def setup(root: Path, keys: Path | None) -> None:
+def setup(
+    root: Path,
+    keys: Path | None,
+    confirm: Callable[[str], None],
+    show: Callable[..., None],
+) -> None:
     import shutil
     from contextlib import redirect_stdout
     from io import StringIO
@@ -319,7 +325,7 @@ def execute(args) -> None:
         if args.action == "setup":
             if args.read_only:
                 raise Denied
-            setup(root, args.keys)
+            setup(root, args.keys, confirm, show)
             return
         args.vault, args.owner = root / "data.git", root / "owner"
     run_action(args)

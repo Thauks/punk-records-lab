@@ -2,8 +2,10 @@
 
 **Fictional data only.** Try “When does Blue meet?” or “Where did we leave
 off on Atlas?” The skill can request one answer, cite it and suggest an
-update. You review new disclosures and changes in your own terminal. No
+update. You review new disclosures and changes in your own terminal or the optional macOS launcher. No
 pasting packets into chat. A host may still require a tool confirmation.
+
+For local review buttons, see the [macOS launcher](../macos/README.md).
 
 ## Try it without configuring an assistant
 
