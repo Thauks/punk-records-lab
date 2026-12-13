@@ -15,6 +15,10 @@ def encode(obj) -> bytes:
     return json.dumps(obj, ensure_ascii=True, separators=(",", ":")).encode()
 
 
+class AmbiguousEvidence(Exception):
+    """Different facts have the same approved text."""
+
+
 class Policy:
     def __init__(self, rows: dict[str, Record]):
         self.rows = rows
@@ -164,14 +168,18 @@ class Index:
         check(0 < budget <= 65536)
         claims = []
         refs = []
-        seen = set()
+        seen: set[str] = set()
+        bodies: set[str] = set()
         for i, body in self.search(q):
-            if body in seen:
+            if i in seen:
                 continue
+            seen.add(i)
+            if body in bodies:
+                raise AmbiguousEvidence
+            bodies.add(body)
             cite = alias(i) if alias else uid()
             candidate = [*claims, {"text": body, "cite": cite}]
             if len(encode({"evidence": candidate})) <= budget:
-                seen.add(body)
                 claims = candidate
                 refs.append((cite, i))
         if not refs:

@@ -16,7 +16,7 @@ from .demo import demo
 from .edit import Proposal, correction, permissions
 from .model import check, now, resolve, screen, uid
 from .obsidian import Workspace
-from .query import Index, approve, trace
+from .query import AmbiguousEvidence, Index, approve, trace
 from .vault import Conflict, Denied, Integrity, Vault, safe
 
 
@@ -85,7 +85,13 @@ def query(v: Vault, idx: Index, release: bool) -> None:
         show(json.dumps(idx.search(q)))
         return
     budget = int(ask("UTF-8 byte budget (default 512)") or 512)
-    pkt = idx.packet(q, budget)
+    try:
+        pkt = idx.packet(q, budget)
+    except AmbiguousEvidence:
+        show(
+            "Different records share this value. Use @predicate to select a subject or #record-uuid for separate releases."
+        )
+        raise Conflict from None
     if not pkt:
         show("Insufficient approved evidence within budget.")
         return

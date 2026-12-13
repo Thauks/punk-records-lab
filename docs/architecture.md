@@ -36,7 +36,7 @@ through inactive intermediates. The current policy filters unique winners before
 FTS5 sees their values. Unknown dates, hidden winners and ambiguous predicates
 yield no evidence. The session reuses a view while destination, signed revision
 and temporal interval match. A changed head forces reopening. Terms are literal
-AND queries sorted by BM25 and ID. Equal text collapses to a single citation.
+AND queries sorted by BM25 and ID. Equal text from distinct records requires owner disambiguation.
 Use exact IDs when distinct sources for identical values matter.
 
 The only derived grant in v1 divides a numeric fact by an exact same-subject
