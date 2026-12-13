@@ -42,6 +42,7 @@ def run(*args, data: bytes = b"", cwd: Path | None = None) -> bytes:
         args,
         input=data,
         capture_output=True,
+        check=False,
         cwd=cwd,
         env=env,
         timeout=120,
