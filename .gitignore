@@ -1,0 +1,12 @@
+.venv*/
+*.egg-info/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+*.age
+*.bundle
+*.key
+.env*
+.DS_Store
