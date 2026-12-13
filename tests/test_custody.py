@@ -174,3 +174,15 @@ def test_external_init_never_generates_missing_keys(tmp_path):
         Vault.create(tmp_path / "data", tmp_path / "state", keys=keys)
     assert not list(keys.iterdir())
     assert not (tmp_path / "data").exists() and not (tmp_path / "state").exists()
+
+
+def test_setup_external_keys(tmp_path, monkeypatch):
+    keys = provision(tmp_path / "keys")
+    lab = tmp_path / "lab"
+    monkeypatch.setattr(cli, "ask", lambda _: "yes")
+    cli.execute(
+        cli.parser().parse_args(["--lab", str(lab), "--keys", str(keys), "setup"])
+    )
+    vault = Vault(lab / "data.git", lab / "owner", keys=keys).open()
+    assert not vault.rows
+    assert not {"sign", "identity"} & {p.name for p in vault.state.iterdir()}

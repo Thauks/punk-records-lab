@@ -26,3 +26,10 @@ target-version = "py312"
 
 [tool.ruff.lint]
 extend-select = ["B", "BLE", "PIE", "SIM", "UP", "RUF100"]
+
+[tool.setuptools]
+packages = ["punk_records", "punk_records_skill"]
+package-dir = {"" = "src", "punk_records_skill" = "skills/punk-records"}
+
+[tool.setuptools.package-data]
+"punk_records_skill" = ["SKILL.md"]

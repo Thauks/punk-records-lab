@@ -458,6 +458,8 @@ class Vault:
             return "Receipt set grew since backup. Refresh the protected owner copy."
         if current < count or actual != fingerprint:
             return "Receipt inventory incomplete or changed. Check the protected copy."
+        if head != self.head:
+            return "History changed since the last local backup. Create a new bundle and protect the matching owner copy."
         return f"Receipts match local backup checkpoint {head} ({count}). Verify the independent copy."
 
     def backup(self, target: Path) -> None:

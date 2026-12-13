@@ -2,6 +2,26 @@
 
 Start with the [installation guide](../README.md#run-the-demo) and read [Security](../SECURITY.md). Use disposable data only.
 
+## Guided setup
+
+In a private terminal outside Git, synced folders and assistant workspaces,
+run `punk-records setup`. Confirm with `yes` to create a new `punk-lab`
+with readable test keys in `owner/`. For a different location use
+`punk-records --lab schedule-lab setup`. For an existing external test
+key pair, read [key custody](#choose-key-custody) and add `--keys keys`
+before the command name on every invocation. Setup never installs software,
+opens a host connection or overwrites a lab. If creation is interrupted,
+preserve any partial files and use a fresh path.
+
+For the walkthrough below, stay in the parent folder. Define this shortcut
+and skip the directory creation, second function definition and `init` step.
+Substitute your chosen folder and add any external key option before `"$@"`.
+
+```sh
+records() { punk-records --lab punk-lab "$@"; }
+records verify
+```
+
 ## Try a vault
 
 Leave the engine checkout. Choose a **new, private, unsynced directory** outside
@@ -143,6 +163,29 @@ containing only the identity. Run `punk-records --vault data.git --owner reader
 Only the owner CLI takes these paths. Never put them in assistant settings.
 
 ## Recover and synchronize
+
+For a guided lab, run `punk-records --lab punk-lab backup` and enter a new
+bundle path outside the lab. Record the printed head independently. Protect
+a separate copy of the entire `punk-lab/owner` directory after the command
+finishes. Keep external keys in independent custody. A bundle alone cannot
+restore your data.
+
+For a drill, prepare a fresh private folder named `recovered` with just the
+matching protected owner copy at `recovered/owner`. Skip setup. Add
+`--keys DIR` before each action when using external keys.
+
+```sh
+punk-records --lab recovered restore
+punk-records --lab recovered verify
+punk-records --lab recovered history
+```
+
+Enter the absolute bundle path at restore. Compare the reported head and
+record count with your independent log. Check a known fact and recent
+citation privately. [Reconcile permissions](#reconcile-restored-permissions)
+before sharing. Keep the original lab intact and use one active writer.
+
+### Explicit paths and synchronization
 
 Use `records verify` and `records backup` with a new destination outside all
 three locations. Store the bundle independently of a **matching protected copy of

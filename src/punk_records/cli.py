@@ -6,6 +6,7 @@ import json
 import os
 import select
 import signal
+import sqlite3
 import sys
 import warnings
 from dataclasses import replace
@@ -253,7 +254,137 @@ def run_query(v: Vault, action: str) -> None:
         idx.close()
 
 
+def setup(root: Path, keys: Path | None) -> None:
+    import shutil
+    from contextlib import redirect_stdout
+    from io import StringIO
+
+    from .vault import locations, public_recipient, public_signer
+
+    missing = [
+        name
+        for name in ("age", "age-keygen", "git", "ssh-keygen")
+        if not shutil.which(name)
+    ]
+    if missing:
+        show("Missing on PATH:", ", ".join(missing))
+        raise Denied
+    if root.exists() or not root.parent.is_dir():
+        show("Choose a new folder under an existing private directory with --lab PATH.")
+        raise Denied
+    try:
+        locations(root / "data.git", root / "owner", keys)
+    except ValueError as exc:
+        show(
+            "Use separate physical paths outside Git and private permissions for external keys."
+        )
+        raise Denied from exc
+    show(
+        "Synthetic preview only. Use an unsynced private location outside assistant workspaces."
+    )
+    show("New folder:", ascii(str(root)))
+    if keys is None:
+        show(
+            "Generates readable keys in owner/. For external custody cancel and use --keys DIR."
+        )
+    else:
+        show(
+            "Uses your existing external test keys. Supply --keys DIR on future commands."
+        )
+    confirm("Run a disposable restore test and create an empty lab here?")
+    try:
+        with redirect_stdout(StringIO()):
+            demo()
+    except (Integrity, ValueError, OSError, sqlite3.Error) as exc:
+        show(
+            "Self-test failed. Check Git 2.34+, OpenSSH, SQLite FTS5 and both age tools at v1.4.0."
+        )
+        raise Denied from exc
+    if keys is not None:
+        public_recipient(keys / "identity")
+        public_signer(keys / "sign")
+    root.mkdir(mode=0o700)
+    v = Vault.create(root / "data.git", root / "owner", keys=keys).open()
+    show("Restore test passed. Empty lab verified.", v.head)
+    show("Protect owner/ and your keys separately from data.git.")
+    show("Use --lab with the folder above for verify, add, history and backup.")
+
+
 def execute(args) -> None:
+    if args.lab is not None or args.action == "setup":
+        if args.vault or args.owner:
+            show("Use --lab or the explicit --vault and --owner pair.")
+            raise Denied
+        root = safe(args.lab or Path("punk-lab"))
+        if args.action == "setup":
+            if args.read_only:
+                raise Denied
+            setup(root, args.keys)
+            return
+        args.vault, args.owner = root / "data.git", root / "owner"
+    run_action(args)
+
+
+def assist(v: Vault, args) -> None:
+    from .bridge import serve
+
+    v.require_review()
+    endpoint = args.endpoint
+    if endpoint is None:
+        if args.lab is None:
+            show("Specify the endpoint or use --lab.")
+            raise Denied
+        endpoint = safe(args.lab) / "link" / "records.sock"
+        if not endpoint.parent.is_dir():
+            show(
+                "First run punk-records-bridge --prepare LAB/link in the trusted adapter environment."
+            )
+            raise Denied
+    show("Synthetic session. Verify the trusted client yourself. Ctrl-C stops.")
+    dest = ask("Destination for this client")
+    show("Connect within two minutes. Review each new request here.")
+    serve(v, endpoint, dest, ask)
+    show(
+        "Session closed. Restart both sides to reconnect. Check history before retrying a save and refresh your owner backup."
+    )
+
+
+def restore(path: Path, state: Path, keys: Path | None) -> None:
+    if path.exists() or not (safe(state) / "anchor").is_file():
+        show(
+            "Use a new vault path and a protected copy of the matching owner directory. Do not run setup on the recovery target."
+        )
+        raise Denied
+    show(
+        "Restore from a trusted bundle or remote. Use a separate owner copy and matching keys."
+    )
+    v = Vault.restore(path, state, remote(), keys=keys)
+    show("Restore verified", v.head, len(v.rows), "records")
+    show(v.coverage())
+    show(
+        "Compare the head with your independent record. Inspect history and trace a known citation."
+    )
+    show(
+        "Policy freshness unknown. Use reconcile before sharing. Never use this copy as its own proof."
+    )
+
+
+def backup(v: Vault, *, external: bool) -> None:
+    show(
+        "Choose a new private bundle path outside the lab. This saves encrypted history only."
+    )
+    v.backup(Path(ask("New bundle path")))
+    show("Bundle created", v.head, len(v.rows), "records")
+    show(v.coverage())
+    show(
+        "Record this head independently. Protect a matching copy of the entire owner directory separately."
+    )
+    if external:
+        show("Keep an independent recovery copy of the external keys too.")
+    show("Test restore in a fresh location. Refresh after edits and new receipts.")
+
+
+def run_action(args) -> None:
     if args.action == "demo":
         demo()
         return
@@ -269,12 +400,7 @@ def execute(args) -> None:
         show("Initialized. Protect the owner directory and back up all keys.", v.head)
         return
     if action == "restore":
-        v = Vault.restore(path, state, remote(), keys=args.keys)
-        show("Restore verified", v.head, len(v.rows), "records")
-        show(
-            "Policy freshness unknown. Local inspection only. Use reconcile before sharing."
-        )
-        show(v.coverage())
+        restore(path, state, args.keys)
         return
     try:
         v = Vault(path, state, read_only=args.read_only, keys=args.keys).open()
@@ -312,18 +438,7 @@ def execute(args) -> None:
         show("Policy freshness unknown. Reconcile before writing or sharing.")
         raise Denied
     if action == "assist":
-        from .bridge import serve
-
-        v.require_review()
-        dest = ask("One destination for this trusted client")
-        show(
-            "Synthetic session. Identity unverified. Use a private terminal. Ctrl-C stops."
-        )
-        show(
-            "Requests are untrusted. Review every new scope. Refresh owner backup after use."
-        )
-        serve(v, args.endpoint, dest, ask)
-        show("Session closed. Check history before retrying any interrupted save.")
+        assist(v, args)
         return
     if action == "rotate":
         from .vault import locations, public_recipient, public_signer, separate
@@ -360,9 +475,7 @@ def execute(args) -> None:
         )
         show(v.coverage())
     elif action == "backup":
-        v.backup(Path(ask("New bundle path")))
-        show("Bundle created", v.head)
-        show(v.coverage())
+        backup(v, external=args.keys is not None)
     elif action == "sync":
         target = remote()
         if args.mode == "push":
@@ -404,6 +517,7 @@ def parser():
         action="store_true",
         help="Local inspection without a signing key",
     )
+    p.add_argument("--lab", type=Path, help="Folder containing data.git and owner")
     p.add_argument("--vault", type=Path, help="Bare encrypted Git directory")
     p.add_argument("--owner", type=Path, help="Private owner state and checkpoints")
     p.add_argument(
@@ -412,6 +526,7 @@ def parser():
         help="Owner-provisioned private directory with identity and optional sign",
     )
     subs = p.add_subparsers(dest="action", required=True)
+    subs.add_parser("setup", help="Check prerequisites and create a disposable lab")
     for action in [
         "demo",
         "init",
@@ -433,7 +548,12 @@ def parser():
     subs.add_parser("rotate").add_argument(
         "--new-keys", type=Path, help="Fresh owner-provisioned key pair"
     )
-    subs.add_parser("assist").add_argument("endpoint", type=Path)
+    subs.add_parser("assist").add_argument(
+        "endpoint",
+        nargs="?",
+        type=Path,
+        help="Defaults to link/records.sock under --lab",
+    )
     subs.add_parser("obsidian").add_argument("mode", choices=["export", "review"])
     subs.add_parser("sync").add_argument("mode", choices=["fetch", "push"])
     return p
