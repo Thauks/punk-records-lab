@@ -28,7 +28,7 @@ records context
    confirm. This replaces all grants on this record. A blank list revokes them.
 4. In `context`, enter `assistant-demo`, leave both times blank, enter
    `@meeting day`, choose your subject and leave the byte budget blank.
-   Enter a local purpose and inspect the exact JSON before typing `yes`. Only that packet goes to stdout.
+   Enter a subject label and the specific question and inspect the exact JSON before typing `yes`. Only that packet goes to stdout.
    Give the approved JSON directly to the intended assistant. Nothing is sent
    automatically. Use `records trace` and the citation to inspect local evidence.
 5. Run `records correct` with the old UUID, `Thursday`, the effective UTC time
@@ -54,11 +54,17 @@ exports. Use `@predicate` and choose the subject or specify its exact record.
 
 ### Manual handoff
 
-Before release enter a short local purpose, such as “Weekly planning”. Review the
-two clocks, intended destination, exact bytes and SHA-256. The purpose stays in
-the terminal. Separately tell the intended assistant the question, destination
-and relevant dates, sharing only what you approve. The CLI writes approved JSON
-to stdout. It cannot verify a human recipient, control copying or revoke delivery.
+Match each citation to its local subject and field. Enter a short subject label
+and specific question. If any citation belongs to another team, cancel and
+select the intended record with `@predicate`. A shared value can hide a mismatch.
+Review both clocks, destination, exact bytes and SHA-256 in a private terminal.
+The CLI requires nonempty labels. Only you can assess their meaning.
+
+Only the approved JSON goes to stdout. Keep the preview and internal IDs private.
+Separately approve a statement such as “For orbit only, answer Amber’s meeting
+day effective June 2 at noon UTC using knowledge through June 5 at noon UTC,
+2026.” If even a pseudonym is sensitive, stop. Check the recipient yourself.
+The engine cannot verify delivery, control copies or erase an earlier release.
 
 For an independent two-person check, use two fictional teams and two destinations.
 Have one reviewer match the approved packet to its question and the other decline
@@ -131,12 +137,19 @@ the local inventory. A match cannot prove a separate copy exists or rule out
 later releases elsewhere. On restore, trace a known recent citation and compare
 the checkpoint with your independent log before relying on coverage.
 
+### Inspect without a signing key
+
+Follow the [reader setup](../SECURITY.md#signer-free-inspection) on an isolated
+account. Run `punk-records --read-only --vault data.git --owner reader verify`.
+A profile containing `sign` is denied. Select a separate reader directory and
+leave the writer profile intact. Readers cannot fetch or reconcile.
+
 ### Reconcile restored permissions
 
 Restoring verifies history through a checkpoint. It cannot discover an unseen
 later revocation. New restores and older vaults without a local review marker
-start in local inspection mode. Verify, history, search, trace and fetch remain
-available. Export, push and rotation wait for a local reconciliation decision.
+start in local inspection mode. With a writer profile, verify, history,
+search, trace and fetch remain available. Export, push and rotation wait for a local reconciliation decision.
 
 Use `punk-records --vault recovered.git --owner recovered-owner reconcile`.
 Supply the latest full head from independent custody. Do not use the restored

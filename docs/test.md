@@ -202,3 +202,28 @@ answers and checks a prior citation on an isolated restore. Two teams share
 the same day. The test checks permission reconciliation, a bounded edit
 after unrelated activity, separate destination grants and the 128-byte limit.
 This one-host exercise cannot validate independent humans or physical custody.
+
+## Two teams, one answer · synthetic pilot
+
+An operator agent restored 15 fictional records from macOS into an offline
+Linux container on the same machine. The record digest matched. The operator
+found both historical answers, traced a receipt, reviewed a Markdown change
+after an unrelated edit and confirmed the original expiry. A separate reader
+container could search an older snapshot after revocation. It could not
+approve an export. Keep old snapshots under the same protection as live data.
+
+One of two recipient agents used the right day with the wrong team's citation
+when given only a generic scheduling purpose. With explicit team scope the
+recipient limited its answer correctly. A separate trial with stricter
+instructions elicited abstention on missing scope. This small exercise used
+condensed instructions. It cannot establish human usability or model reliability.
+
+Run `python -m pytest -q tests/test_handoff_recovery.py` to check the engine
+boundary. A restored vault must reject approval before review. Revoke one
+team's grant after preview. Approval of the stale preview must fail without
+a receipt, including for historical questions. Identical values still allowed
+for other scopes must trace to the correct sources.
+
+Before using personal data, require independent security review, a witnessed
+restore on a second physical device and the [two-person handoff](owner-guide.md#manual-handoff).
+Record only versions and outcomes. Stop if any check fails or is incomplete.

@@ -21,3 +21,7 @@ See docs/owner-guide.md for scope, receipt coverage and recovery semantics.
 Inbox review persists a unique unchanged rename in its encrypted mapping.
 After review the old filename can be reused for a new draft. Ambiguous moves
 leave the previous mapping intact.
+
+The owner reviews each alias against a local subject and field, then supplies
+a label and question. Those inputs stay local. An assistant needs explicit
+owner-approved scope separately and must abstain if that scope is missing.

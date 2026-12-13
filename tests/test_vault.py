@@ -166,7 +166,22 @@ def test_substituted_header(vault):
 
 
 @pytest.mark.privacy
-def test_signer_free_profile(vault, tmp_path):
+def test_explicit_reader_rejects_writer_profile(vault):
+    from punk_records import cli
+    from punk_records.vault import Denied
+
+    with pytest.raises(Denied):
+        Vault(vault.path, vault.state, read_only=True)
+    args = ["--vault", str(vault.path), "--owner", str(vault.state)]
+    with pytest.raises(Denied):
+        cli.execute(cli.parser().parse_args([*args, "--read-only", "verify"]))
+    assert vault.sign.exists()
+    assert Vault(vault.path, vault.state).open().head == vault.head
+
+
+@pytest.mark.privacy
+@pytest.mark.parametrize("explicit", [False, True])
+def test_signer_free_profile(vault, tmp_path, explicit: bool):
     from punk_records.fixture import at
     from punk_records.query import Index, approve
     from punk_records.vault import Denied
@@ -175,7 +190,7 @@ def test_signer_free_profile(vault, tmp_path):
     profile.mkdir(mode=0o700)
     for name in ("identity", "anchor", "allowed"):
         shutil.copy2(vault.state / name, profile / name)
-    v = Vault(vault.path, profile).open()
+    v = Vault(vault.path, profile, read_only=explicit).open()
     assert v.read_only and not v.sign.exists()
     idx = Index(v.rows, v.head, v.revisions, at)
     idx.select("assistant-demo")
@@ -194,7 +209,7 @@ def test_signer_free_profile(vault, tmp_path):
             "assistant-demo",
         )
     with pytest.raises(Denied):
-        Vault(vault.path, vault.state, read_only=True).open().push("unused")
+        v.push("unused")
     assert v.current() == vault.head
 
 
