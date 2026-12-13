@@ -88,7 +88,8 @@ def test_new_operator(tmp_path, monkeypatch, capsys):
             "@meeting day",
             str(selection),
             "128",
-            "Scheduling",
+            "Amber",
+            "Which day?",
             "yes",
         ]
     )
