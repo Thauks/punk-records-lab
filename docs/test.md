@@ -243,3 +243,20 @@ recall the correction. In private history inspect the grants on both active
 records. Revoke both, start a fresh session and verify refusal. Record any
 wrong selections, unexpected prompts or manual detours. Scripted owner
 choices alone cannot establish human usability or recipient identity.
+
+## macOS onboarding pilot
+
+Use the [local build](../macos/README.md) on a disposable owner account.
+Start with a fresh checkout. Record installation time including downloads,
+missing prerequisites and decisions before the first successful recall.
+Run the two-decision exercise with a trusted isolated test client. Check
+that Return, expiry, a closed session, untrusted text and an unselected
+source cannot authorize release. Repeat with external test keys. Verify
+that the host settings stay unchanged and the agent cannot operate dialogs.
+
+Measure a fresh connection separately, including host import and adapter
+restart. Goals are under five minutes to install, at most three setup
+decisions, no daily terminal entry, one approval for a simple private save
+or unambiguous recall, and under two minutes to switch clients. Keep every
+extra access decision explicit. Any unintended release blocks the pilot.
+Record independent completion rates and owner feedback before rating ease.

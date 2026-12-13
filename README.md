@@ -38,6 +38,8 @@ The day alone could fit several teams. The statement tells the assistant
 which question it may answer. You can trace a real citation to its source
 and signed revision locally. The private reason stays in the vault.
 
+On macOS, try the [optional native launcher](macos/README.md) for guided setup and local review dialogs.
+
 ## Run the demo
 
 Use macOS or Linux with Python 3.12+ including SQLite FTS5, Git 2.34+ with SSH signing, OpenSSH `ssh-keygen`, and [age and age-keygen v1.4.0](https://github.com/FiloSottile/age/releases/tag/v1.4.0) on your PATH. This preview checks the exact age version.
@@ -81,11 +83,11 @@ The optional [bridge setup](docs/conversation.md#connect-a-trusted-host-once)
 generates the host settings and skill for you to review and import. Start
 each session with `punk-records --lab punk-lab assist`. With the calendar
 example, ask “When does Blue meet?” The owner reviews the source and answer in a private
-terminal. The bridge sends the approved scope and cited value together.
+terminal or the optional macOS launcher. The bridge sends the approved scope and cited value together.
 You can allow one release or reuse the same answer for an identical request
 for up to two minutes while permissions and time eligibility stay unchanged.
 
-“Move it to Friday” proposes a correction. You decide in the terminal.
+“Move it to Friday” proposes a correction. You decide locally.
 
 - `save` keeps the change private.
 - `save-review` saves privately, then asks whether this recipient may request

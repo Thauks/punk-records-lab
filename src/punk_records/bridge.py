@@ -3,6 +3,8 @@
 import os
 import socket
 import sys
+import time
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 from pydantic import TypeAdapter
@@ -36,7 +38,40 @@ def dispatch(session: Session, raw: bytes) -> dict:
     raise Denied
 
 
-def serve(v: Vault, endpoint: Path, destination: str, review: Review) -> None:
+Wait = Callable[[socket.socket, float], None]
+
+
+def requests(conn: socket.socket, wait: Wait | None) -> Iterator[bytes]:
+    """Keep the same deadline across fragments and retain pipelined requests."""
+    pending = b""
+    for _ in range(64):
+        deadline = time.monotonic() + 120
+        while b"\n" not in pending:
+            if len(pending) >= LIMIT:
+                return
+            if wait:
+                wait(conn, deadline)
+            left = deadline - time.monotonic()
+            if left <= 0:
+                return
+            conn.settimeout(left)
+            data = conn.recv(LIMIT - len(pending))
+            if not data:
+                return
+            pending += data
+        line, _, pending = pending.partition(b"\n")
+        conn.settimeout(120)
+        yield line
+
+
+def serve(
+    v: Vault,
+    endpoint: Path,
+    destination: str,
+    review: Review,
+    *,
+    wait: Wait | None = None,
+) -> None:
     """Owner calls this from a private terminal with a restrictive umask."""
     endpoint = safe(endpoint)
     private(endpoint.parent)
@@ -50,15 +85,13 @@ def serve(v: Vault, endpoint: Path, destination: str, review: Review) -> None:
                 endpoint.chmod(0o600)
                 listener.listen(1)
                 listener.settimeout(120)
+                if wait:
+                    wait(listener, time.monotonic() + 120)
                 conn, _ = listener.accept()
             finally:
                 endpoint.unlink(missing_ok=True)
-        with conn, conn.makefile("rb") as stream:
-            conn.settimeout(120)
-            for _ in range(64):
-                line = stream.readline(LIMIT + 1)
-                if not line or not line.endswith(b"\n") or len(line) > LIMIT:
-                    return
+        with conn:
+            for line in requests(conn, wait):
                 try:
                     result = dispatch(session, line)
                 except (ValueError, Denied):

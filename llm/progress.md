@@ -8,6 +8,7 @@ uses the same vault and recovery paths as explicit owner commands.
 
 Open gates include witnessed recovery on a second device (#12), human
 handoff and client isolation (#13), and integrated validation (#15).
+The [macOS launcher](../macos/README.md) still needs independent usability and isolation checks.
 The [roadmap](../docs/roadmap.md) tracks the GUI, hosted transport,
 independent security assessment and release criteria. Keep these separate
 from automated acceptance.

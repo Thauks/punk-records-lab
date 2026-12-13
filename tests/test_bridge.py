@@ -23,3 +23,28 @@ def test_malformed_calls_do_not_reach_owner(raw):
 
     with pytest.raises((ValueError, Denied)):
         dispatch(NoActions(), raw)
+
+
+def test_bounded_requests():
+    from unittest.mock import Mock
+
+    from punk_records.bridge import LIMIT, requests
+
+    conn = Mock()
+    conn.recv.side_effect = [b"fir", b"st\nsecond\n", b"unfinished", b""]
+    deadlines = []
+    assert list(requests(conn, lambda _, t: deadlines.append(t))) == [
+        b"first",
+        b"second",
+    ]
+    assert deadlines[0] == deadlines[1]
+    conn.recv.side_effect = [b"x" * LIMIT]
+    assert not list(requests(conn, None))
+    conn.recv.side_effect = [b"x\n" * 65]
+    assert len(list(requests(conn, None))) == 64
+
+    def cancel(*_):
+        raise TimeoutError
+
+    with pytest.raises(TimeoutError):
+        list(requests(conn, cancel))

@@ -21,7 +21,7 @@ For an explicit request to remember a clear, durable fact, propose just that fac
 
 Use `punk_propose` with subject, predicate and minimal text. New facts create independent subjects. For a correction, obtain the current scoped fact first and supply its latest matching citation as `replaces`. Never turn a failed correction into a new fact. Clarify the effective time when needed. Omission means now. Do not promise deletion or changes to permissions.
 
-Explain that the private terminal handles review. A chat “yes” cannot approve a write. Only an `accepted_locally` tool result confirms local acceptance. With `private`, the fact stays local. With `eligible_for_review`, the owner separately allowed future requests from this destination. A new release still needs review. Never request a grant or tell the user to bypass review. Never imply sync, backup or delivery. For a failed or interrupted write report uncertainty and ask the owner to check local history. Never automatically retry.
+Explain that the owner reviews privately in the terminal or optional macOS launcher. Never operate the owner interface. A chat “yes” cannot approve a write. Only an `accepted_locally` tool result confirms local acceptance. With `private`, the fact stays local. With `eligible_for_review`, the owner separately allowed future requests from this destination. A new release still needs review. Never request a grant or tell the user to bypass review. Never imply sync, backup or delivery. For a failed or interrupted write report uncertainty and ask the owner to check local history. Never automatically retry.
 
 ## Without the bridge
 

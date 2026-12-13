@@ -1,5 +1,6 @@
 # Unreleased
 
+- Add an optional local macOS setup and session launcher with native owner review.
 - Guide first-run setup, local session startup and recovery with `--lab`.
 - Generate host settings and a copy of the packaged skill for private review.
 - Adopt the [Apache License 2.0](LICENSE) and include it in Python distributions.
