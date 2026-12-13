@@ -187,7 +187,9 @@ def approve(
         mapping = {i: cite for cite, i in preview.refs}
         check(all(re.fullmatch("[0-9a-f-]{36}", a) for a, _ in preview.refs))
         check(index.packet(q, budget, lambda i: mapping.get(i, uid())) == preview)
+        check(len({a for a, _ in preview.refs}) == len(preview.refs))
         for alias, i in preview.refs:
+            check(not (v.state / (alias + ".age")).exists())
             r = v.rows[i]
             grant = index.policy.grant(r, destination)
             ids = [i] + ([grant.denominator] if grant.denominator else [])

@@ -43,6 +43,19 @@ def check(ok: object) -> None:
         raise ValueError("invalid data")
 
 
+def screen(value: str) -> str:
+    """Reject recognizable credential material before displaying or accepting it."""
+    check(
+        not re.search(
+            r"AGE-SECRET-KEY-|-----BEGIN .*PRIVATE KEY-----|gh[pousr]_|github_pat_|sk-proj-|AKIA[A-Z0-9]{16}|xox[baprs]-|Bearer [A-Za-z0-9._-]{12,}",
+            value,
+            re.IGNORECASE,
+        )
+    )
+    value.encode()
+    return value
+
+
 def unique(pairs: list) -> dict:
     obj = dict(pairs)
     check(len(obj) == len(pairs))
@@ -134,19 +147,17 @@ class Record(Strict):
             if self.status == "withdrawn":
                 check(self.supersedes)
         if self.value:
-            check(
-                not re.search(
-                    r"AGE-SECRET-KEY-|-----BEGIN .*PRIVATE KEY-----|gh[pousr]_|github_pat_|sk-proj-|AKIA[A-Z0-9]{16}",
-                    self.value,
-                )
-            )
-            self.value.encode()
+            screen(self.value)
         return self
 
     @classmethod
     def parse(cls, data: str | bytes):
         obj = loads(data)
-        check(type(obj.get("schema_version")) is int)
+        check(
+            isinstance(obj, dict)
+            and "id" in obj
+            and type(obj.get("schema_version")) is int
+        )
         return cls.model_validate_json(json.dumps(obj, allow_nan=False))
 
 

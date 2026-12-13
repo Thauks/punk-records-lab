@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 
 from .demo import demo
 from .edit import Proposal, correction, permissions
-from .model import check, now, resolve, uid
+from .model import check, now, resolve, screen, uid
 from .obsidian import Workspace
 from .query import Index, approve, trace
 from .vault import Conflict, Denied, Integrity, Vault, safe
@@ -30,7 +30,7 @@ def ask(prompt: str) -> str:
         warnings.simplefilter("error", getpass.GetPassWarning)
         signal.alarm(120)
         try:
-            return getpass.getpass(prompt + " > ")
+            return screen(getpass.getpass(prompt + " > "))
         finally:
             signal.alarm(0)
 

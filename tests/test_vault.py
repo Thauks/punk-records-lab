@@ -139,3 +139,27 @@ def test_paths(tmp_path):
         Vault.create(tmp_path / "data", repo / "keys")
     with pytest.raises(ValueError):
         Vault.create(tmp_path / "data", tmp_path / "data" / "keys")
+
+
+@pytest.mark.privacy
+def test_substituted_header(vault):
+    import json
+
+    from punk_records.model import uid
+
+    v = vault
+    name = uid() + ".age"
+    batch = v.encrypt(
+        json.dumps([1, uid(), v.recipient, uid(), 0, 1, name, v.head]).encode() + b"\n"
+    )
+    sha = v.git("hash-object", "-w", "--stdin", data=batch).decode().strip()
+    files = v.files | {name: sha}
+    listing = "".join(f"100644 blob {oid}\t{n}\n" for n, oid in sorted(files.items()))
+    subtree = v.git("mktree", data=listing.encode()).strip()
+    tree = v.git("mktree", data=b"040000 tree " + subtree + b"\tobjects\n").strip()
+    bad = (
+        v.git("commit-tree", "-S", tree, "-p", v.head, "-m", "fixture").decode().strip()
+    )
+    with pytest.raises(ValueError):
+        v.read(bad)
+    assert v.head == v.current()

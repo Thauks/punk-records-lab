@@ -1,7 +1,16 @@
-# State
-Empty upstream. Source briefs copied. Python environment isolated.
-Canonical records, schema and temporal resolver implemented. Seven initial tests passed. Next verify encrypted recovery.
-Storage slice passed 10 tests including signed bundle and file remote recovery. Fault matrix remains partial.
-Projected session search, encrypted citation receipts and budget enforcement passed 14 tests. Benchmark protocol in benchmarks/run.py.
-All four benchmark sizes completed on the first retrieval implementation. Demo, reviewed Markdown edits, separate grants and CLI are working. 18 tests passed before final hardening.
-31 tests passed after fixing reopened head tracking and exposing rotation in the parser. Added fault injection, cross-key tests and clean CLI lifecycle. Re-measure the final engine with history baselines.
+# Development checkpoint · 2026-12-13
+
+Implemented the initial offline workflow through recovery, reviewed edits,
+rotation and local Git synchronization. The skill passed structural validation
+and a fresh-assistant boundary exercise. No license, publication or real data.
+
+43 pytest cases pass locally, including 23 privacy or recovery cases. Ruff
+passes. Clean install and two isolated demos completed. All four scales ran at
+19998b5. See [measurements and gate gaps](../docs/test.md#measured-results).
+The final demo traces both meeting-day citations again after restore.
+
+Next reproduce CI on Linux, run a disposable Obsidian GUI drill, then recover
+on a separate machine with a paired checkpoint. Review trusted-path assumptions,
+credential custody, rollback, concurrent changes and crash recovery before
+personal use. No implementation blocker for synthetic testing. Full release
+acceptance and licensing remain open.
