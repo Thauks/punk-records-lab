@@ -7,7 +7,7 @@ Punk Records stores facts and notes in an encrypted Git vault you control. Ask a
 [Run the demo](#run-the-demo) · [Try your own vault](docs/owner-guide.md) · [README for AI](README.ai.md) · [Security](SECURITY.md)
 
 > **Development build · Synthetic preview**
-> Use fictional data for now. The engine has yet to undergo independent security review. The local owner directory contains unencrypted private keys. Keep the vault and owner files outside assistant workspaces and synced folders. See the [pilot results and remaining checks](docs/test.md#two-teams-one-answer--synthetic-pilot).
+> Use fictional data for now. The engine has yet to undergo independent security review. The default owner directory contains unencrypted private keys. You can [provide keys separately](docs/owner-guide.md#choose-key-custody). Keep the vault and owner files outside assistant workspaces and synced folders. See the [pilot results and remaining checks](docs/test.md#two-teams-one-answer--synthetic-pilot).
 
 ## What day do we meet?
 
@@ -67,11 +67,11 @@ host. Keep using manual packets if your assistant has access to your files.
 | --- | --- |
 | Add a fact and decide who can see it | [Your first synthetic vault](docs/owner-guide.md#try-a-vault) |
 | Edit selected notes in Obsidian | [Export and review Markdown](docs/owner-guide.md#edit-a-controlled-view) |
-| Move to a new machine | [Back up both halves](docs/owner-guide.md#recover-and-synchronize) |
+| Move to a new machine | [Back up the vault, state and keys](docs/owner-guide.md#recover-and-synchronize) |
 | Give an assistant a question and evidence | [AI guide](README.ai.md) and [companion skill](skills/punk-records/SKILL.md) |
 | See how it works | [Architecture](docs/architecture.md) and [measured results](docs/test.md#measured-results) |
 | Work on the engine | [Contributing](CONTRIBUTING.md) and [roadmap](docs/roadmap.md) |
 
-**Keep the owner directory separate.** The encrypted Git repository alone cannot recover your knowledge. [Reconcile permissions](docs/owner-guide.md#reconcile-restored-permissions) on a fresh restore. Protect a matching copy of the owner directory separately, and keep any exported Markdown private.
+**Keep the owner directory separate.** The encrypted Git repository alone cannot recover your knowledge. [Reconcile permissions](docs/owner-guide.md#reconcile-restored-permissions) on a fresh restore. Protect a matching copy of the owner directory and any external keys separately. Keep exported Markdown private.
 
 [Release notes](CHANGELOG.md) · [Known risks](SECURITY.md) · No software license has been selected.

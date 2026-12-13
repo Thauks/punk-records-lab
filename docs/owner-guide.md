@@ -100,11 +100,52 @@ An unchanged rename is recognized when unambiguous. For ambiguous renames
 or legacy digest-only matches, compare owner history before moving previously
 accepted files outside Inbox. Keep private backups during reconciliation.
 
+## Choose key custody
+
+The default `init` creates two private files in the owner directory. To use
+your own custody system, provision a **separate** private directory before
+initialization. Point the owner CLI at it on every operation. Only the
+directory path goes on the command line. No account or provider SDK is required.
+
+| File | Owner supplies |
+| --- | --- |
+| `identity` | One unlocked age X25519 identity |
+| `sign` | An unlocked OpenSSH Ed25519 private key for a writer. Omit it for inspection. |
+
+Use an owner-only directory (0700) with regular files (0600), outside Git,
+the vault, owner state and synced or shared directories. Symlinks are
+rejected. Keep the files available and unchanged for the whole command.
+The owner or their local provider handles unlocking, lifetime and cleanup.
+The files are readable while supplied. Never put key contents in chat,
+command arguments, environment variables or a repository.
+
+For a **new disposable vault** with an already provisioned pair in `keys`,
+use this function in place of the default one above.
+
+```sh
+records() { punk-records --vault data.git --owner owner --keys keys "$@"; }
+records init
+records verify
+```
+
+For an existing vault, use a protected copy of the matching owner state
+without `identity` or `sign` and provide the original pair separately.
+Run `verify` against the existing vault and compare your independent
+checkpoint. Never rerun `init`. Keep the original recovery set protected
+until a separate restore succeeds. Use only one active writer.
+
+For an isolated reader, use a separate matching owner state and a directory
+containing only the identity. Run `punk-records --vault data.git --owner reader
+--keys reader-keys --read-only verify`. Keep signing access off that account.
+Only the owner CLI takes these paths. Never put them in assistant settings.
+
 ## Recover and synchronize
 
-Use `records verify` and `records backup` with a new destination outside both
-directories. Store the bundle independently of a **matching protected copy of
-the entire owner directory**, including the checkpoint. Refresh each pair
+Use `records verify` and `records backup` with a new destination outside all
+three locations. Store the bundle independently of a **matching protected copy of
+the entire owner directory**, including the checkpoint. With external custody,
+also recover the matching private keys independently and add `--keys keys`
+before each command below, including restore and reconcile. Refresh the backup
 after changes. On a fresh machine install the same tools, recover the owner
 copy to a private directory and run
 
@@ -127,7 +168,10 @@ Transport authentication must already work with isolated Git configuration.
 Only local file transport has been tested. Never pass tokens in a URL.
 Resolve divergence offline, retaining both histories. `records rotate` creates
 a verified new root with fresh keys and all canonical records. Keep the old
-owner copy for old history and receipts. Use a new remote for the new root.
+owner copy and keys for old history and receipts. Use a new remote for the new root.
+External custody requires `records rotate --new-keys fresh-keys` with a new
+directory, a new identity and a new signer. Use the new paths thereafter.
+Rotation cannot revoke access to old copies.
 
 ### Receipt coverage
 

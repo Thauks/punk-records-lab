@@ -31,7 +31,7 @@ def serve(v: Vault, endpoint: Path, destination: str, review: Review) -> None:
     """Owner calls this from a private terminal with a restrictive umask."""
     endpoint = safe(endpoint)
     private(endpoint.parent)
-    separate(v.path, v.state, endpoint)
+    separate(*v.locations, endpoint)
     TypeAdapter(Name).validate_python(destination)
     session = Session(v, destination, review)
     try:

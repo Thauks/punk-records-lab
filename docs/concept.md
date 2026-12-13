@@ -18,7 +18,7 @@ The smallest useful demonstration is a complete round trip. Record a preference,
 | Owner vault · private | Encrypted records and signed revision history | Plaintext indexes, policies, private keys, executable code or agent instructions |
 | Owner's trusted local process | Unlock, validate, query, enforce policy and approve exact changes | Background uploads and raw vault access by an assistant |
 | Separate local Obsidian vault | Selected readable notes and drafts | Automatic mirroring of all personal data |
-| Owner's password manager | Recovery secrets, trusted public fingerprints and independent revision checkpoint | Automatic disclosure to an agent |
+| Owner's chosen custody system | Recovery secrets, trusted public fingerprints and independent revision checkpoint | Automatic disclosure to an agent |
 | Assistant or other recipient | Consume an explicitly released evidence packet | Direct database access, decryption, approval and unrestricted shell access to the owner's session |
 
 Keep the two repositories independent. The private data uses the public engine through a versioned format. Run trusted, pinned code outside the data checkout. No runtime dependency on GitHub except remote synchronization. No requirement to install Obsidian, a model or a password-manager CLI for a synthetic demo.

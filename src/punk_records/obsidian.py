@@ -32,7 +32,7 @@ class Workspace:
         v.require_review()
         self.v = v
         self.root = safe(path)
-        separate(self.root, v.path, v.state)
+        separate(self.root, *v.locations)
         self.records = safe(self.root / "Records")
         self.inbox = safe(self.root / "Inbox")
         self.file = safe(v.state / ("view-" + digest(str(self.root).encode()) + ".age"))

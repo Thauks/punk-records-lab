@@ -10,8 +10,10 @@ attach a real vault, key, terminal transcript or decrypted record.
   owner device. Keep PATH, local Git metadata, clock, terminal, OS account and
   owner directory under exclusive control. Use a separate OS account or machine
   for assistants. A skill cannot sandbox an assistant with arbitrary shell access.
-- The two private keys are independent **unencrypted files** in one mode-0700
-  owner directory. Filesystem permissions provide no protection from that account.
+- Private keys are **readable files** during use. The portable default stores
+  both in the owner directory. With [external custody](docs/owner-guide.md#choose-key-custody)
+  the owner supplies them separately via `--keys`. Protect that directory for
+  the entire session. Permissions cannot isolate other processes on the account.
   Keep offline encrypted recovery copies, signing trust, recipient and latest
   checkpoint separate from Git. A password manager may help with custody.
   Never supply secrets through prompts, arguments, environment, notes or chat.
@@ -41,6 +43,17 @@ attach a real vault, key, terminal transcript or decrypted record.
   known-good pair to an isolated directory. Compare checkpoints and policy with
   an independent record. On key compromise establish a new trust root from
   independently verified data and retire the old remote. No automatic rollback.
+
+## Owner-managed keys
+
+The engine pins the age recipient and SSH verification key at initialization.
+Verify the pair you provision before trusting that first binding. Existing
+vaults check supplied keys against the pinned state. External mode refuses
+mixed profiles and never generates replacement keys or copies them into
+owner state. Back up the provider-held pair independently of owner state.
+The engine does not manage storage, unlocking, cleanup or recovery for you.
+This file interface does not support non-exportable keys or agent signing.
+Keep provider integrations outside the assistant and public engine.
 
 ## Signer-free inspection
 
