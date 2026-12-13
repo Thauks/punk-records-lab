@@ -19,3 +19,7 @@ See [decision 001](../docs/decisions/001.md) and the [format overview](../docs/a
   local, with bounded scanning for approved text. Test intent separately.
 - Distinguish checkpoint integrity, owner receipt coverage and local disclosure
   review. See docs/decisions/001.md and SECURITY.md for trust assumptions.
+
+- Test approval across restore and revocation in tests/test_handoff_recovery.py.
+  Independently verify the source behind each alias even when answers match.
+  Track operator and recipient mistakes separately from engine test results.
