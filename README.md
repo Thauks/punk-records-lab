@@ -101,4 +101,9 @@ of chat and assistant settings.
 
 **Keep the owner directory separate.** The encrypted Git repository alone cannot recover your knowledge. [Reconcile permissions](docs/owner-guide.md#reconcile-restored-permissions) on a fresh restore. Protect a matching copy of the owner directory and any external keys separately. Keep exported Markdown private.
 
-[Release notes](CHANGELOG.md) · [Known risks](SECURITY.md) · No software license has been selected.
+[Release notes](CHANGELOG.md) · [Known risks](SECURITY.md)
+
+## License
+
+Punk Records is available under the [Apache License 2.0](LICENSE).
+Using the software gives the project no rights to your vault contents.
