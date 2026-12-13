@@ -82,3 +82,23 @@ def test_reject_record(fields):
     obj = sample()[2].model_dump(mode="json")
     with pytest.raises(ValueError):
         Record.parse(json.dumps(obj | fields))
+
+
+@pytest.mark.parametrize(
+    "capture,recorded", [("06-05", "06-05"), ("06-01", "06-05"), ("06-05", "06-01")]
+)
+def test_future_source(capture, recorded):
+    source = sample()[0].model_copy(
+        update={"captured_at": at(capture), "recorded_at": at(recorded)}
+    )
+    claim = fact(75, "Friday", recorded_at=at("06-02"))
+    with pytest.raises(ValueError):
+        validate([source, claim])
+
+
+def test_contemporaneous_retroactive_source():
+    source = sample()[0].model_copy(update={"captured_at": at(), "recorded_at": at()})
+    claim = fact(75, "Friday", recorded_at=at())
+    rows = validate([source, claim])
+    assert not resolve(rows, at("06-01"), at("06-02"))
+    assert resolve(rows, at("06-01"), at())

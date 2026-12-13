@@ -175,8 +175,11 @@ def validate(rows: list[Record]) -> dict[str, Record]:
             policies[r.subject] = r.recorded_at
         for link in r.links:
             check(link.target in by)
+        if r.kind == "source":
+            check(r.captured_at <= r.recorded_at)
         if r.source_id:
-            check(by[r.source_id].kind == "source")
+            source = by[r.source_id]
+            check(source.kind == "source" and source.recorded_at <= r.recorded_at)
         if r.policy_id:
             check(
                 by[r.policy_id].kind == "policy"
