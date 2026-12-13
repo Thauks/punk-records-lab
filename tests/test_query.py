@@ -246,3 +246,29 @@ def test_approval_boundary(tmp_path):
     t[0] = at()
     with pytest.raises(ValueError):
         approve(v, idx, pkt, "Tuesday", 512, None, None, "assistant-demo")
+
+
+@pytest.mark.recovery
+def test_receipt_coverage(tmp_path):
+    import shutil
+
+    v = Vault.create(tmp_path / "data", tmp_path / "state")
+    v.append(sample(), v.head)
+    v.backup(tmp_path / "before")
+    old = v.head
+    assert "match local" in v.coverage()
+    idx = Index(v.rows, v.head, v.revisions, at)
+    idx.select("assistant-demo")
+    pkt = idx.packet("Thursday")
+    approve(v, idx, pkt, "Thursday", 512, None, None, "assistant-demo")
+    assert v.head == old and "grew" in v.coverage()
+    v.backup(tmp_path / "after")
+    shutil.copytree(v.state, tmp_path / "copy")
+    other = Vault.restore(
+        tmp_path / "restored", tmp_path / "copy", str(tmp_path / "after")
+    )
+    alias = pkt.refs[0][0]
+    assert trace(other, alias) == trace(v, alias)
+    assert "match local" in other.coverage()
+    (other.state / (alias + ".age")).unlink()
+    assert "incomplete" in other.coverage()

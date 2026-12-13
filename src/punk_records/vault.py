@@ -344,6 +344,34 @@ class Vault:
                 self.save(head)
         return self
 
+    def receipt_inventory(self) -> tuple[int, str]:
+        # Only ciphertext and existing opaque filenames contribute to this digest.
+        h = hashlib.sha256()
+        count = 0
+        for path in sorted(self.state.glob("*.age")):
+            if re.fullmatch("[0-9a-f-]{36}\\.age", path.name):
+                h.update(path.name.encode())
+                h.update(hashlib.sha256(private(path).read_bytes()).digest())
+                count += 1
+        return count, h.hexdigest()
+
+    def coverage(self) -> str:
+        path = safe(self.state / "coverage.age")
+        if not path.exists():
+            return (
+                "No local receipt checkpoint. Back up the owner directory separately."
+            )
+        vault, head, count, fingerprint = loads(
+            self.decrypt(private(path).read_bytes())
+        )
+        check(vault == self.vault)
+        current, actual = self.receipt_inventory()
+        if current > count:
+            return "Receipt set grew since backup. Refresh the protected owner copy."
+        if current < count or actual != fingerprint:
+            return "Receipt inventory incomplete or changed. Check the protected copy."
+        return f"Receipts match local backup checkpoint {head} ({count}). Verify the independent copy."
+
     def backup(self, target: Path) -> None:
         target = safe(target)
         separate(self.path, self.state, target)
@@ -352,6 +380,11 @@ class Vault:
             self.guard(self.head)
             self.git("bundle", "create", target, MAIN)
             self.git("bundle", "verify", target)
+            checkpoint = [self.vault, self.head, *self.receipt_inventory()]
+            atomic(
+                self.state / "coverage.age",
+                self.encrypt(json.dumps(checkpoint).encode()),
+            )
 
     def fetch(self, remote: str, *, fresh: bool = False) -> None:
         with self.locked():

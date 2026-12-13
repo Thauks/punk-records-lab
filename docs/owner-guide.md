@@ -110,3 +110,12 @@ accepted files outside Inbox. Keep private backups during reconciliation.
 
 Identical approved values across distinct records require separate scoped
 exports. Use `@predicate` and choose the subject or specify its exact record.
+
+### Receipt coverage
+
+A context release creates owner files without changing the Git head. Run backup
+again, then protect a new matching owner copy. The encrypted coverage checkpoint
+summarizes local receipt ciphertext at bundle creation. Verify compares it to
+the local inventory. A match cannot prove a separate copy exists or rule out
+later releases elsewhere. On restore, trace a known recent citation and compare
+the checkpoint with your independent log before relying on coverage.
