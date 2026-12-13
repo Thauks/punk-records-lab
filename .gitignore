@@ -10,3 +10,8 @@ dist/
 *.key
 .env*
 .DS_Store
+*.pem
+*.p12
+*.pfx
+id_rsa
+id_ed25519
