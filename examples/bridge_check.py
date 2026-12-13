@@ -14,7 +14,7 @@ from punk_records.fixture import at, sample
 from punk_records.vault import Vault
 
 
-async def exercise(endpoint: Path) -> None:
+async def exercise(endpoint: Path, *, resume: bool = False) -> None:
     adapter = Path(sys.executable).with_name("punk-records-bridge")
     transport = StdioServerParameters(command=str(adapter), args=[str(endpoint)])
     async with stdio_client(transport) as streams, ClientSession(*streams) as client:
@@ -28,6 +28,13 @@ async def exercise(endpoint: Path) -> None:
             assert not reply.isError
             return reply.structuredContent
 
+        atlas = {"subject": "Atlas", "predicate": "project_status"}
+        if resume:
+            answer = await call(
+                "punk_recall", **atlas, question="Where did Atlas leave off?"
+            )
+            assert answer["evidence"][0]["text"] == "Review the headings"
+            return
         scope = {"subject": "Blue", "predicate": "meeting_day"}
         question = dict(scope, question="When do we meet?")
         assert await call("punk_recall", **question, destination="other") == UNAVAILABLE
@@ -53,6 +60,35 @@ async def exercise(endpoint: Path) -> None:
         }
         assert await call("punk_recall", **question) == UNAVAILABLE
 
+        assert await call("punk_propose", **atlas, text="Review the headings") == {
+            "status": "accepted_locally",
+            "sharing": "eligible_for_review",
+        }
+
+
+async def session(
+    v: Vault, endpoint: Path, decisions: list[str], *, resume: bool = False
+):
+    answers = iter(decisions)
+    prompts = []
+
+    def scripted_review(prompt):
+        prompts.append(prompt)
+        return next(answers)
+
+    task = asyncio.create_task(
+        asyncio.to_thread(serve, v, endpoint, "assistant-demo", scripted_review)
+    )
+    for _ in range(200):
+        if task.done():
+            await task
+        if endpoint.exists():
+            break
+        await asyncio.sleep(0.01)
+    await exercise(endpoint, resume=resume)
+    await task
+    assert len(prompts) == len(decisions) and not endpoint.exists()
+
 
 async def main():
     os.umask(0o077)
@@ -61,32 +97,17 @@ async def main():
         v = Vault.create(root / "data", root / "owner")
         v.append(sample(), v.head)
         endpoint = root / "pipe"
-        answers = iter(["once", "repeat", "cancel", "save"])
-        prompts = []
-
-        def scripted_review(prompt):
-            prompts.append(prompt)
-            return next(answers)
-
-        task = asyncio.create_task(
-            asyncio.to_thread(serve, v, endpoint, "assistant-demo", scripted_review)
+        await session(
+            v, endpoint, ["once", "repeat", "cancel", "save", "save-review", "allow"]
         )
-        for _ in range(200):
-            if task.done():
-                await task
-            if endpoint.exists():
-                break
-            await asyncio.sleep(0.01)
-        await exercise(endpoint)
-        await task
-        assert len(prompts) == 4 and not endpoint.exists()
         restored = Vault(v.path, v.state).open()
         assert any(
             r.value == "Friday" and r.assertion == "import"
             for r in restored.rows.values()
         )
+        await session(restored, endpoint, ["once"], resume=True)
         print(
-            "MCP round trip passed. Two release reviews, one repeat, one cancellation, one private correction."
+            "MCP passed. Private correction, separate access decision and reviewed project recall in a fresh session."
         )
 
 
