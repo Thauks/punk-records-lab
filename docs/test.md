@@ -2,7 +2,7 @@
 
 **Engineering brief 0.4 · acceptance contract · measured results below**
 
-Use [concept.md](concept.md) for the privacy boundary and [implementation.md](implementation.md) for the behavior under test. Treat privacy, integrity and recovery failures as release blockers regardless of retrieval speed.
+Use [concept.md](concept.md) for the privacy boundary and [architecture](architecture.md) for the behavior under test. Treat privacy, integrity and recovery failures as release blockers regardless of retrieval speed.
 
 ## Harness
 
@@ -231,3 +231,15 @@ for other scopes must trace to the correct sources.
 Before using personal data, require independent security review, a witnessed
 restore on a second physical device and the [two-person handoff](owner-guide.md#manual-handoff).
 Record only versions and outcomes. Stop if any check fails or is incomplete.
+
+## Two decisions for one project
+
+In a disposable [owner session](conversation.md), save two Atlas facts under
+`decision` with separate future access approvals for the same destination.
+Use “Use Markdown” and “Ship Monday”. Recall each in turn and check that only
+the selected answer and one citation appear in the evidence. Correct the
+format using its latest citation. Approve future access separately and
+recall the correction. In private history inspect the grants on both active
+records. Revoke both, start a fresh session and verify refusal. Record any
+wrong selections, unexpected prompts or manual detours. Scripted owner
+choices alone cannot establish human usability or recipient identity.

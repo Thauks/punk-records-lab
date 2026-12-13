@@ -40,7 +40,7 @@ def external(tmp_path):
     return v, keys
 
 
-def test_external_backup_restore_and_reader(external, tmp_path):
+def test_external_backup_restore_and_reader(external, tmp_path, monkeypatch, capsys):
     v, keys = external
     idx = Index(v.rows, v.head, v.revisions, at)
     try:
@@ -67,6 +67,10 @@ def test_external_backup_restore_and_reader(external, tmp_path):
     shutil.copy2(relocated / "identity", reader)
     inspection = Vault(restored.path, paired, keys=reader, read_only=True).open()
     assert inspection.rows == v.rows
+    answers = iter(["", "", "Thursday"])
+    monkeypatch.setattr(cli, "ask", lambda _: next(answers))
+    cli.history(inspection)
+    assert "assistant-demo (literal)" in capsys.readouterr().err
     with pytest.raises(Denied):
         inspection.append([], inspection.head)
     with pytest.raises(Denied):

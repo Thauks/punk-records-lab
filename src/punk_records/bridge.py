@@ -2,6 +2,7 @@
 
 import os
 import socket
+import sys
 from pathlib import Path
 
 from pydantic import TypeAdapter
@@ -9,7 +10,7 @@ from pydantic import TypeAdapter
 from .memory import Memory, propose
 from .model import Name, check, loads
 from .query import encode
-from .recall import Recall, Review, Session
+from .recall import PickerFull, Recall, Review, Session
 from .vault import Conflict, Denied, Vault, private, safe, separate
 
 LIMIT = 16384
@@ -21,7 +22,15 @@ def dispatch(session: Session, raw: bytes) -> dict:
     check(type(request) is dict and set(request) == {"name", "arguments"})
     args = request["arguments"]
     if request["name"] == "punk_recall":
-        return session.recall(Recall.model_validate(args))
+        try:
+            return session.recall(Recall.model_validate(args))
+        except PickerFull:
+            print(
+                "Too many matches for a complete list. Use owner history to find "
+                "the record, then review a manual context release by #record-uuid.",
+                file=sys.stderr,
+            )
+            return UNAVAILABLE
     if request["name"] == "punk_propose":
         return propose(session, Memory.model_validate(args))
     raise Denied

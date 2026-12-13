@@ -103,8 +103,15 @@ recipients before recommending personal use.
 ## When two sources match
 
 Choose by the numbered, private source description. The assistant never sees
-the list. A shortened description is marked as truncated. If the chosen label
+the list. When sources look alike, the terminal adds a preview of each
+eligible answer. Shortened previews are marked as truncated. If the chosen label
 is indistinguishable from another, the bridge withholds the answer. Use local
 history to verify the source and the manual workflow if needed. Type `details`
 at review to inspect the complete outgoing scope and cited evidence before
 deciding. Do not approve a label you cannot match to the source.
+
+At 50 or more eligible matches for a field, the bridge withholds the answer
+because the list may be incomplete. Only the owner sees the explanation.
+Use `records history` privately to identify the record, then use
+`records context` with `#` followed by its record UUID and follow the
+[manual handoff](owner-guide.md#manual-handoff). Never paste history into chat.

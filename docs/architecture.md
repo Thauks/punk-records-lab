@@ -1,7 +1,7 @@
 # v1 architecture
 
 Read [concept](concept.md) for goals, [implementation](implementation.md) for
-the design brief and [test](test.md) for the acceptance contract and observed
+the code map and [test](test.md) for the acceptance contract and observed
 limits. [Decision record](decisions/001.md) explains implementation choices.
 
 ## Write and restore

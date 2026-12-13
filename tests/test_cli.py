@@ -22,11 +22,20 @@ def test_owner(tmp_path, monkeypatch, capsys):
         return capsys.readouterr()
 
     invoke("init")
+    args = cli.parser().parse_args(
+        ["--vault", str(path), "--owner", str(state), "verify"]
+    )
+    args.action = "unknown"
+    with pytest.raises(cli.Denied):
+        cli.execute(args)
     invoke("add", "", "day", "fact", "Tuesday", now(), "Synthetic source", "yes")
     v = Vault(path, state).open()
     i = next(r.id for r in v.rows.values() if r.kind == "fact")
     assert not invoke("context", "agent", "", "", "Tuesday", "").out
     invoke("policy", i, "agent obsidian", "yes")
+    grants = invoke("history", "", "", i)
+    assert not grants.out and "agent (literal)" in grants.err
+    assert "obsidian (literal)" in grants.err
     pkt = json.loads(
         invoke(
             "context",
@@ -44,6 +53,12 @@ def test_owner(tmp_path, monkeypatch, capsys):
     assert "Synthetic source" in invoke("trace", pkt["evidence"][0]["cite"]).err
     invoke("correct", i, "Friday", now(), "Reviewed", "yes")
     assert not invoke("context", "agent", "", "", "Tuesday", "").out
+    assert "Local grants: none" in invoke("history", "", "", "Friday").err
+    invoke("policy", i, "other", "yes")
+    changed = invoke("history", "", "", i).err
+    assert "other (literal)" in changed and "agent (literal)" not in changed
+    invoke("policy", i, "", "yes")
+    assert "Local grants: none" in invoke("history", "", "", i).err
     invoke("rotate", str(tmp_path / "new"), str(tmp_path / "newstate"), "yes")
     assert Vault(tmp_path / "new", tmp_path / "newstate").open().rows == v.open().rows
 
