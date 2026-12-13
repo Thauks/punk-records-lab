@@ -18,7 +18,7 @@ python3 -m venv .venv-bridge
 
 The check creates a disposable vault and connects an MCP client to the real
 adapter. It scripts owner decisions on that fixture only. Expect two release
-reviews, one repeat, one cancellation and one private correction. No external
+reviews, one repeat, one cancellation and one private correction, then a separate access decision and a fresh session resuming Atlas. No external
 model is involved. Core installs still work without the SDK.
 
 ## Connect a trusted host once
@@ -67,7 +67,7 @@ Enter `assistant-demo` privately. Ask your question within two minutes.
 
 | Conversation | Owner decision |
 |---|---|
-| “When does Blue meet?” | Verify the source, question, dates, recipient and exact outgoing result. Enter `once` or `repeat`. Anything else declines. |
+| “When does Blue meet?” | Verify the source, question, dates, recipient and exact outgoing result. Enter `once` or `repeat`. Use `details` to inspect the payload. |
 | “What did we know on June 2?” | Clarify both UTC instants. If the fact was entered later, there may be no evidence at that cutoff. |
 | “Actually, move Blue to Friday starting now.” | Check the original, new text and effective time. Type `save` in the terminal to accept privately. |
 | “Remember that Atlas uses Markdown.” | Review a new independent fact. It starts private even when the suggestion came from this assistant. |
@@ -77,10 +77,21 @@ unchanged history and time eligibility. A changed question, even a paraphrase,
 needs fresh review. Each answer includes one citation. No proof of the
 recipient's identity is inferred. You can decline a wrong match at any time.
 
-**New records are private.** Use `records history` and `records policy` in the
-owner CLI to grant access separately. Restart after a grant change. A chat
-“yes” cannot approve a save or change permission. The bridge offers no delete,
-bulk export or forwarding tool.
+### Remember this for next time
+
+Say “Remember that Atlas needs a heading review.” In the private terminal
+choose one of these paths.
+
+- `save` keeps the new record private. No further prompt.
+- `save-review` saves privately first. Check the named recipient and exact
+  value again. Type `allow` to make only this value eligible for that destination,
+  including future historical requests. Blank or any other choice leaves it private.
+
+The permission lasts until changed. No evidence is sent by granting permission.
+Next session ask “Where did we leave off on Atlas?” Review the answer before
+release. A chat “yes” cannot approve a save or change permissions. No model
+tool can set grants. To revoke use `records history` and `records policy` in
+the owner CLI, then restart the session. Revocation cannot erase old copies.
 
 Stop with Ctrl-C. Idle connections expire after two minutes and sessions end
 after 64 requests. Restart the owner session and adapter for a new connection.

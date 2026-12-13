@@ -4,7 +4,7 @@ from typing import Annotated
 
 from pydantic import Field, model_validator
 
-from .edit import Proposal, correction
+from .edit import Proposal, correction, permissions
 from .model import ID, Name, Strict, Time, check, resolve, screen, uid
 from .query import Index
 from .recall import Label, Session
@@ -63,9 +63,10 @@ def propose(session: Session, request: Memory) -> dict[str, str]:
     decision = session.review(
         f"Untrusted suggestion from {session.destination!a}. {description}\n"
         f"Subject {request.subject!a} · {request.predicate} · {request.text!a}\n"
-        f"Effective {effective}. Type save to accept locally without sharing, otherwise cancel"
+        f"Effective {effective}. Type save to keep private or save-review to save "
+        "and separately review future access, otherwise cancel"
     )
-    if decision != "save":
+    if decision not in ("save", "save-review"):
         raise Denied
     v.require_review()
     stamp = session.clock()
@@ -73,8 +74,27 @@ def propose(session: Session, request: Memory) -> dict[str, str]:
         session.current()
         key = row.subject, row.predicate
         check(resolve(v.rows, stamp, stamp).get(key) == [row])
-    proposal.accept(v, lambda: stamp)
+    saved = proposal.accept(v, lambda: stamp)
     session.last = None
+    sharing = "private"
+    if decision == "save-review":
+        base = v.head
+        try:
+            choice = session.review(
+                f"Saved privately. Allow {session.destination!a} to request this exact value "
+                f"until revoked, including historical requests?\n"
+                f"{request.subject!a} · {request.predicate} · {request.text!a}\n"
+                "Each new release still needs review. Type allow or leave blank to keep private"
+            )
+        except Denied:
+            # A timed-out grant prompt cannot undo a committed private save.
+            choice = ""
+        v.require_review()
+        v.guard(base)
+        if choice == "allow":
+            grant = permissions(v, saved, [session.destination], session.clock)
+            v.append([grant], base)
+            sharing = "eligible_for_review"
     session.index.close()
     session.index = Index(v.rows, v.head, v.revisions, session.clock)
-    return {"status": "accepted_locally", "sharing": "private"}
+    return {"status": "accepted_locally", "sharing": sharing}
