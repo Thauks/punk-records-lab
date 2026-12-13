@@ -7,7 +7,9 @@ and [the owner guide](../docs/owner-guide.md). Use disposable fixtures only.
   signed chain, checkpoint, owner profile and local review marker.
 - `edit` owns proposals. CLI, Markdown and conversational changes share
   this path. New facts start private. Granting eligibility is separate.
-- `query.Index` projects eligible values in memory. Preview approval and
+- `query.Index` projects eligible values in memory. Conversational
+  recall filters labels and ranks by BM25 before private owner selection.
+  The evidence budget includes the citation. Preview approval and
   repeat requests revalidate the same packet under the owner lock.
 - Manual packets contain evidence only. The optional bridge returns
   approved scope with evidence. See [decision 002](../docs/decisions/002.md)

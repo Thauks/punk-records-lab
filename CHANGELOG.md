@@ -1,5 +1,7 @@
 # Unreleased
 
+- Rank eligible facts locally by subject and question. Let the skill request one cited fact within a byte budget.
+
 - Add an optional local macOS setup and session launcher with native owner review.
 - Guide first-run setup, local session startup and recovery with `--lab`.
 - Generate host settings and a copy of the packaged skill for private review.
