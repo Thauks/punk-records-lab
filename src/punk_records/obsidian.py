@@ -169,6 +169,7 @@ class Workspace:
         known = {d[1]: d for d in self.done if isinstance(d, list)}
         missing = [d for name, d in known.items() if name not in drafts]
         result = {}
+        renames: dict[str, str] = {}
         for name, (path, text) in sorted(drafts.items()):
             content = digest(text.encode())
             previous = known.get(name)
@@ -183,6 +184,7 @@ class Workspace:
                     if len(matches) != 1 or len(new_names) != 1:
                         raise Conflict
                     previous = matches[0]
+                    renames[previous[0]] = name
             if content in legacy:
                 raise Conflict
             if previous and previous[2] == content:
@@ -190,7 +192,23 @@ class Workspace:
             # Pending handles are stable across repeated scans of the same proposal.
             key = digest(encode([name, content]))
             result[key] = (path, text)
+        if renames:
+            self.persist_renames(renames)
         return result
+
+    def persist_renames(self, renames: dict[str, str]) -> None:
+        """Update only the encrypted Inbox mapping after a complete, unambiguous scan."""
+        with self.v.locked():
+            self.v.require_review()
+            self.v.guard(self.v.head)
+            baseline = loads(self.v.decrypt(private(self.file).read_bytes()))
+            if baseline != [self.v.vault, self.head, self.notes, self.done]:
+                raise Conflict
+            for entry in baseline[3]:
+                if isinstance(entry, list) and entry[0] in renames:
+                    entry[1] = renames[entry[0]]
+            atomic(self.file, self.v.encrypt(encode(baseline)))
+            self.done = baseline[3]
 
     def review(self):
         found, inbox = self.scan()
