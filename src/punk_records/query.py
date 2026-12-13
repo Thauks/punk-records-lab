@@ -16,18 +16,59 @@ def encode(obj) -> bytes:
     return json.dumps(obj, ensure_ascii=True, separators=(",", ":")).encode()
 
 
-def predicate_for(text: str) -> str:
-    """Small offline vocabulary. Never drop qualifiers or guess a subject."""
-    phrase = " ".join(text.lower().split()).removesuffix("?")
-    if phrase in {
+# The v1 proposal writer uses this fixed provenance string, never a free-text
+# source search. A label helps route a request but cannot authorize disclosure.
+ASSISTANT_SOURCE = "Reviewed assistant suggestion for "
+PHRASES = {
+    "meeting_day": (
         "which weekday",
         "when do we meet",
         "what day do we meet",
         "which day do we meet",
         "what day is our meeting",
-    }:
-        return "meeting_day"
-    return phrase.replace(" ", "_")
+        "which day is our weekly sync",
+        "what weekday is the team gathering",
+        "what day is standup",
+    ),
+    "project_status": (
+        "where did we leave off",
+        "what is the project status",
+        "what's the latest status",
+    ),
+    "database_choice": (
+        "which database did we choose",
+        "which db did we pick",
+        "what is our storage engine",
+    ),
+}
+# Optional lexical hints reorder candidates only within the requested field.
+SYNONYMS = (
+    ("database", "db", "dbms"),
+    ("format", "filetype"),
+    ("deadline", "due"),
+    ("launch", "ship", "release"),
+)
+
+
+def known_field(text: str) -> str | None:
+    phrase = " ".join(text.casefold().split()).removesuffix("?")
+    return next((key for key, variants in PHRASES.items() if phrase in variants), None)
+
+
+def predicate_for(text: str) -> str:
+    return known_field(text) or "_".join(text.lower().split()).removesuffix("?")
+
+
+def label_key(label: str) -> str:
+    return digest(" ".join(label.casefold().split()).encode())
+
+
+def rank_terms(question: str) -> str:
+    words = set(re.findall(r"\w+", question.casefold()))
+    for aliases in SYNONYMS:
+        if not words.isdisjoint(aliases):
+            words.update(aliases)
+    return " OR ".join(f'"{word}"' for word in sorted(words))
 
 
 class AmbiguousEvidence(Exception):
@@ -101,7 +142,8 @@ class Index:
         self.db = sqlite3.connect(":memory:")
         self.db.executescript("""
         PRAGMA temp_store=MEMORY;
-        CREATE TABLE visible(id TEXT PRIMARY KEY,body TEXT,predicate TEXT,subject TEXT);
+        CREATE TABLE visible(id TEXT PRIMARY KEY,body TEXT,predicate TEXT,subject TEXT,label TEXT);
+        CREATE INDEX by_label ON visible(predicate,label,subject,id);
         CREATE INDEX by_predicate ON visible(predicate,subject,id);
         CREATE VIRTUAL TABLE terms USING fts5(body);
         """)
@@ -136,15 +178,45 @@ class Index:
         self.conflicts = [key for key, group in groups.items() if len(group) > 1]
         winners = {group[0].id for group in groups.values() if len(group) == 1}
         self.db.executemany(
-            "INSERT INTO visible VALUES(?,?,?,?)",
+            "INSERT INTO visible VALUES(?,?,?,?,?)",
             (
-                (i, body, self.rows[i].predicate, self.rows[i].subject)
+                (i, body, self.rows[i].predicate, self.rows[i].subject, self._label(i))
                 for i in sorted(winners)
                 if (body := self.policy.project(self.rows[i], dest, winners))
                 is not None
             ),
         )
         self.db.execute("INSERT INTO terms(rowid,body) SELECT rowid,body FROM visible")
+
+    def _label(self, i: str) -> str:
+        row = self.rows[i]
+        if row.assertion == "import":
+            src = self.rows[row.source_id]
+            if src.origin == "import" and src.value.startswith(ASSISTANT_SOURCE):
+                return label_key(src.value.removeprefix(ASSISTANT_SOURCE))
+        return ""
+
+    def ranked(self, subject: str, field: str, question: str) -> list[tuple[str, str]]:
+        """Route only eligible facts. Unlabelled sources still need owner review."""
+        check(self.view and len(question) <= 160)
+        rows = self.db.execute(
+            """SELECT rowid,id,body,label FROM visible
+               WHERE predicate=? AND label IN ('',?)
+               ORDER BY label DESC,subject,id LIMIT ?""",
+            (field, label_key(subject), self.PICK_LIMIT),
+        ).fetchall()
+        match = rank_terms(question)
+        if 1 < len(rows) < self.PICK_LIMIT and match:
+            ids = [r[0] for r in rows]
+            marks = ",".join("?" for _ in ids)
+            scores = dict(
+                self.db.execute(
+                    f"SELECT rowid,bm25(terms) FROM terms WHERE terms MATCH ? AND rowid IN ({marks})",
+                    (match, *ids),
+                )
+            )
+            rows.sort(key=lambda row: (not row[3], scores.get(row[0], 0)))
+        return [(i, body) for _, i, body, _ in rows]
 
     def by_predicate(self, text: str) -> list[tuple[str, str]]:
         """Local picker over the current eligible view. Never export labels."""

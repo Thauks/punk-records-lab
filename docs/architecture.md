@@ -36,9 +36,17 @@ the complete two-clock view at each changed time interval, following supersessio
 through inactive intermediates. The current policy filters unique winners before
 FTS5 sees their values. Unknown dates, hidden winners and ambiguous predicates
 yield no evidence. The session reuses a view while destination, signed revision
-and temporal interval match. A changed head forces reopening. Terms are literal
+and temporal interval match. A changed head forces reopening. Manual search terms are literal
 AND queries sorted by BM25 and ID. Equal text from distinct records requires owner disambiguation.
 Use exact IDs when distinct sources for identical values matter.
+
+For conversational recall, the in-memory view also holds a fingerprint of
+the normalized subject label from recognized assistant import provenance.
+The bridge filters by field and excludes other labelled subjects before the
+picker limit. Exact labels precede unlabelled records. Within each group,
+BM25 ranks overlapping words with a small local synonym list. Ties retain
+subject and record ID order. Ranking grants no access and sends no shortlist.
+There is no embedding service or persistent search cache.
 
 The only derived grant in v1 divides a numeric fact by an exact same-subject
 winning denominator and emits four decimal places. This requires a specific

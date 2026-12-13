@@ -112,7 +112,11 @@ history to verify the source and the manual workflow if needed. Type `details`
 at review to inspect the complete outgoing scope and cited evidence before
 deciding. Do not approve a label you cannot match to the source.
 
-At 50 or more eligible matches for a field, the bridge withholds the answer
+Use the same subject and field as when saving. For example, ask about
+`database_choice` for Atlas. A few complete questions like “Which DB did we
+pick?” can supply the field implicitly. Unknown phrases need an explicit field.
+The owner still verifies the source, especially for older unlabelled facts.
+At 50 or more remaining matches for the field, the bridge withholds the answer
 because the list may be incomplete. Only the owner sees the explanation.
 Use `records history` privately to identify the record, then use
 `records context` with `#` followed by its record UUID and follow the
