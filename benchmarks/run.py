@@ -13,7 +13,7 @@ from pathlib import Path
 from time import perf_counter as timer
 
 from punk_records.fixture import at, fact, ident, sample
-from punk_records.query import Index
+from punk_records.query import Index, encode
 from punk_records.vault import Vault
 
 
@@ -75,13 +75,35 @@ def warm(v):
         t = timer()
         idx.select("assistant-demo", at("05-10") if label == "historical" else at())
         projection = timer() - t
+        visible = dict(idx.db.execute("SELECT id,body FROM visible"))
         history = [
-            body for (body,) in idx.db.execute("SELECT body FROM visible ORDER BY id")
+            r.id
+            for r in v.rows.values()
+            if idx.policy.grant(r, "assistant-demo")
+            and r.status == "confirmed"
+            and r.recorded_at <= (at("05-10") if label == "historical" else at())
         ]
+
+        def size(items):
+            return len(
+                encode(
+                    {
+                        "evidence": [
+                            {"text": v.rows[i].value, "cite": ident(999)} for i in items
+                        ]
+                    }
+                )
+            )
+
+        assert set(visible) <= set(history)
+        rolling = history[-10:]
+        required = rolling_hits = 0
         group = []
         for kind, q, ids in cases():
             if label != kind:
                 continue
+            required += len(ids)
+            rolling_hits += len(set(ids) & set(rolling))
             start = timer()
             hits = [i for i, _ in idx.search(q)[:10]]
             mid = timer()
@@ -97,12 +119,16 @@ def warm(v):
             "projection_s": projection,
             "lookup_ms": statistics.mean(x for x, _ in group),
             "packet_bytes": sum(y for _, y in group),
-            "all_values_bytes": len(json.dumps(history).encode()),
-            "rolling_values_bytes": len(json.dumps(history[-10:]).encode()),
+            "all_history_bytes": size(history),
+            "rolling_bytes": size(rolling),
+            "rolling_hits": rolling_hits,
+            "required_hits": required,
         }
     idx.close()
     return {
-        "p50_ms": statistics.median(samples), "p95_ms": sorted(samples)[113], "classes": classes
+        "p50_ms": statistics.median(samples),
+        "p95_ms": sorted(samples)[113],
+        "classes": classes,
     }
 
 
@@ -120,7 +146,7 @@ def size_run(n, seed):
         t = timer()
         other = Vault.restore(root / "restored", v.state, str(root / "backup"))
         restore = timer() - t
-        assert v.rows == other.rows
+        assert v.rows == other.rows and v.revisions == other.revisions
         cold = [
             json.loads(
                 subprocess.check_output(

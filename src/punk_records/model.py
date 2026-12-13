@@ -153,13 +153,24 @@ class Record(Strict):
 def validate(rows: list[Record]) -> dict[str, Record]:
     by = {r.id: r for r in rows}
     check(len(by) == len(rows))
+    policies = {}
     for r in rows:
+        if r.kind == "policy":
+            check(by[r.subject].kind == "policy" and by[r.subject].subject == r.subject)
+            if r.subject in policies:
+                check(policies[r.subject] < r.recorded_at)
+            else:
+                check(r.subject == r.id)
+            policies[r.subject] = r.recorded_at
         for link in r.links:
             check(link.target in by)
         if r.source_id:
             check(by[r.source_id].kind == "source")
         if r.policy_id:
-            check(by[r.policy_id].kind == "policy")
+            check(
+                by[r.policy_id].kind == "policy"
+                and by[r.policy_id].subject == r.policy_id
+            )
         for g in r.grants:
             if g.denominator:
                 check(by[g.denominator].kind == "fact")

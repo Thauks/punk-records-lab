@@ -181,7 +181,7 @@ def approve(
 ) -> bytes:
     with v.locked():
         v.guard(preview.head)
-        check(preview.destination == destination)
+        check(preview.destination == destination and destination != "obsidian")
         index.select(destination, e, k)
         # Rebuild using the preview aliases, including when earlier hits were oversized.
         mapping = {i: cite for cite, i in preview.refs}
