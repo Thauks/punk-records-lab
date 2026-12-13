@@ -168,3 +168,28 @@ cost or cross-provider portability was measured.
 
 These observations support the synthetic demo. They do not certify the full
 release gates or authorize real data.
+
+## History depth and broad matching
+
+Run `python -m benchmarks.depth` from a development environment. Engine
+84a62af, Apple M4, Darwin arm64, Python 3.14.2. Each case adds the same
+100 facts after initialization and seed import, restores independently,
+compares all records and revision assignments, then verifies 100 warm lookups.
+The fitting claim ranks 100th behind 99 oversized, equally ranked matches.
+All 100/100 attempts per depth returned the correct ID and expected source
+under 128 bytes. See [call counts and timings](results/depth.jsonl).
+
+| Additional commits | Open incl. projection (s) | Signatures (s) | Tree reads (s) | Decrypt (s) | Restore (s) | Warm p95 (ms) |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 0.207 | 0.058 | 0.025 | 0.020 | 0.198 | 0.123 |
+| 10 | 0.459 | 0.156 | 0.069 | 0.055 | 0.488 | 0.083 |
+| 100 | 3.797 | 1.379 | 0.694 | 0.481 | 3.609 | 0.090 |
+
+One instrumented cold sample per depth, with an existing interpreter.
+Commit and ciphertext batch counts vary together. Batched Git reads merit
+measurement before any cache. No integrity check was disabled.
+
+Run `python -m benchmarks.intent` for the [small question set](results/intent.txt).
+Exact predicate retrieval succeeded twice. Free-form paraphrase retrieval
+missed both times. The absent and restricted groups both abstained twice.
+These eight cases do not establish natural language accuracy.
