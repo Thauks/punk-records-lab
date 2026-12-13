@@ -2,6 +2,26 @@
 
 Start with the [installation guide](../README.md#run-the-demo) and read [Security](../SECURITY.md). Use disposable data only.
 
+## Guided setup
+
+In a private terminal outside Git, synced folders and assistant workspaces,
+run `punk-records setup`. Confirm with `yes` to create a new `punk-lab`
+with readable test keys in `owner/`. For a different location use
+`punk-records --lab schedule-lab setup`. For an existing external test
+key pair, read [key custody](#choose-key-custody) and add `--keys keys`
+before the command name on every invocation. Setup never installs software,
+opens a host connection or overwrites a lab. If creation is interrupted,
+preserve any partial files and use a fresh path.
+
+For the walkthrough below, stay in the parent folder. Define this shortcut
+and skip the directory creation, second function definition and `init` step.
+Substitute your chosen folder and add any external key option before `"$@"`.
+
+```sh
+records() { punk-records --lab punk-lab "$@"; }
+records verify
+```
+
 ## Try a vault
 
 Leave the engine checkout. Choose a **new, private, unsynced directory** outside

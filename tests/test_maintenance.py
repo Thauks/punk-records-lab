@@ -21,7 +21,7 @@ def test_no_private_artifacts():
 
 def test_complexity_limits():
     # Only the two existing functions above Ruff's default get a ceiling.
-    ceilings = {("cli.py", "execute"): 29, ("model.py", "validate"): 11}
+    ceilings = {("cli.py", "run_action"): 29, ("model.py", "validate"): 11}
     report = subprocess.check_output(
         [
             "ruff",
