@@ -15,3 +15,7 @@ and [the owner guide](../docs/owner-guide.md). Use disposable fixtures only.
 
 One owner, one writer. No background sync or persistent plaintext index.
 Run [contributor checks](../CONTRIBUTING.md) and see [open work](progress.md).
+
+For owner-managed custody see [the guide](../docs/owner-guide.md#choose-key-custody).
+Only trusted owner code supplies `keys=` or `--keys`. Keep providers out of
+the engine and assistant tools. Preserve the portable default and test both.

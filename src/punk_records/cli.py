@@ -219,11 +219,11 @@ def execute(args) -> None:
     if args.read_only and action not in reader_actions:
         raise Denied
     if action == "init":
-        v = Vault.create(path, state)
-        show("Initialized. Protect and back up the separate owner directory.", v.head)
+        v = Vault.create(path, state, keys=args.keys)
+        show("Initialized. Protect the owner directory and back up all keys.", v.head)
         return
     if action == "restore":
-        v = Vault.restore(path, state, remote())
+        v = Vault.restore(path, state, remote(), keys=args.keys)
         show("Restore verified", v.head, len(v.rows), "records")
         show(
             "Policy freshness unknown. Local inspection only. Use reconcile before sharing."
@@ -231,7 +231,7 @@ def execute(args) -> None:
         show(v.coverage())
         return
     try:
-        v = Vault(path, state, read_only=args.read_only).open()
+        v = Vault(path, state, read_only=args.read_only, keys=args.keys).open()
     except (FileNotFoundError, Denied):
         raise
     except Exception as exc:
@@ -280,17 +280,24 @@ def execute(args) -> None:
         show("Session closed. Check history before retrying any interrupted save.")
         return
     if action == "rotate":
+        from .vault import locations, public_recipient, public_signer, separate
+
+        if args.keys is not None and args.new_keys is None:
+            show("External custody requires a fresh --new-keys directory for rotation.")
+            raise Denied
         new_path, new_state = (
             Path(ask("New vault path")),
             Path(ask("New owner directory")),
         )
-        from .vault import separate
-
-        separate(v.path, v.state, new_path.absolute(), new_state.absolute())
+        targets = locations(new_path, new_state, args.new_keys)
+        separate(*v.locations, *targets)
+        if args.new_keys is not None:
+            check(public_recipient(args.new_keys / "identity") != v.recipient)
+            check(public_signer(args.new_keys / "sign") != public_signer(v.sign))
         confirm("Create a new trust root retaining all canonical records and policies")
         with v.locked():
             v.guard(v.head)
-            new = Vault.create(new_path, new_state)
+            new = Vault.create(new_path, new_state, keys=args.new_keys)
             if v.rows:
                 new.append(list(v.rows.values()), new.head)
             check(new.open().rows == v.rows)
@@ -380,14 +387,16 @@ def parser():
         help="Local inspection without a signing key",
     )
     p.add_argument("--vault", type=Path, help="Bare encrypted Git directory")
+    p.add_argument("--owner", type=Path, help="Private owner state and checkpoints")
     p.add_argument(
-        "--owner", type=Path, help="Separate private key and checkpoint directory"
+        "--keys",
+        type=Path,
+        help="Owner-provisioned private directory with identity and optional sign",
     )
     subs = p.add_subparsers(dest="action", required=True)
     for action in [
         "demo",
         "init",
-        "rotate",
         "verify",
         "add",
         "correct",
@@ -403,6 +412,9 @@ def parser():
         "reconcile",
     ]:
         subs.add_parser(action)
+    subs.add_parser("rotate").add_argument(
+        "--new-keys", type=Path, help="Fresh owner-provisioned key pair"
+    )
     subs.add_parser("assist").add_argument("endpoint", type=Path)
     subs.add_parser("obsidian").add_argument("mode", choices=["export", "review"])
     subs.add_parser("sync").add_argument("mode", choices=["fetch", "push"])
