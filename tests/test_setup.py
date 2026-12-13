@@ -77,3 +77,42 @@ def test_default_session(tmp_path, monkeypatch, capsys):
     with pytest.raises(Denied):
         invoke("--vault", str(v.path), "--owner", str(v.state), "assist")
     assert not capsys.readouterr().out
+
+
+@pytest.mark.recovery
+def test_guided_recovery(tmp_path, monkeypatch, capsys):
+    import shutil
+
+    from punk_records.model import now
+
+    monkeypatch.chdir(tmp_path)
+    lab = ("--lab", "punk-lab")
+    fresh = ("--lab", "recovered")
+    bundle = tmp_path / "history.bundle"
+
+    def step(args, action, *answers):
+        replies = iter(answers)
+        monkeypatch.setattr(cli, "ask", lambda _: next(replies))
+        invoke(*args, action)
+        out = capsys.readouterr()
+        assert not out.out
+        return out.err
+
+    step(lab, "setup", "yes")
+    step(lab, "add", "", "decision", "fact", "Atlas", now(), "Example", "yes")
+    report = step(lab, "backup", str(bundle))
+    original = Vault(tmp_path / "punk-lab/data.git", tmp_path / "punk-lab/owner").open()
+    assert original.head in report and "owner directory" in report
+    with pytest.raises(Denied):
+        step(fresh, "restore")
+    assert not (tmp_path / "recovered/data.git").exists()
+    shutil.copytree(original.state, tmp_path / "recovered/owner")
+    restored = step(fresh, "restore", str(bundle))
+    assert original.head in restored and "freshness unknown" in restored
+    assert "Atlas" in step(fresh, "history", "", "", "decision")
+    with pytest.raises(Denied):
+        step(fresh, "context")
+    step(fresh, "reconcile", original.head, "yes")
+    assert "review complete locally" in step(fresh, "verify")
+    step(lab, "add", "", "decision", "fact", "Later", now(), "Example", "yes")
+    assert "History changed" in step(lab, "verify")

@@ -349,6 +349,41 @@ def assist(v: Vault, args) -> None:
     )
 
 
+def restore(path: Path, state: Path, keys: Path | None) -> None:
+    if path.exists() or not (safe(state) / "anchor").is_file():
+        show(
+            "Use a new vault path and a protected copy of the matching owner directory. Do not run setup on the recovery target."
+        )
+        raise Denied
+    show(
+        "Restore from a trusted bundle or remote. Use a separate owner copy and matching keys."
+    )
+    v = Vault.restore(path, state, remote(), keys=keys)
+    show("Restore verified", v.head, len(v.rows), "records")
+    show(v.coverage())
+    show(
+        "Compare the head with your independent record. Inspect history and trace a known citation."
+    )
+    show(
+        "Policy freshness unknown. Use reconcile before sharing. Never use this copy as its own proof."
+    )
+
+
+def backup(v: Vault, *, external: bool) -> None:
+    show(
+        "Choose a new private bundle path outside the lab. This saves encrypted history only."
+    )
+    v.backup(Path(ask("New bundle path")))
+    show("Bundle created", v.head, len(v.rows), "records")
+    show(v.coverage())
+    show(
+        "Record this head independently. Protect a matching copy of the entire owner directory separately."
+    )
+    if external:
+        show("Keep an independent recovery copy of the external keys too.")
+    show("Test restore in a fresh location. Refresh after edits and new receipts.")
+
+
 def run_action(args) -> None:
     if args.action == "demo":
         demo()
@@ -365,12 +400,7 @@ def run_action(args) -> None:
         show("Initialized. Protect the owner directory and back up all keys.", v.head)
         return
     if action == "restore":
-        v = Vault.restore(path, state, remote(), keys=args.keys)
-        show("Restore verified", v.head, len(v.rows), "records")
-        show(
-            "Policy freshness unknown. Local inspection only. Use reconcile before sharing."
-        )
-        show(v.coverage())
+        restore(path, state, args.keys)
         return
     try:
         v = Vault(path, state, read_only=args.read_only, keys=args.keys).open()
@@ -445,9 +475,7 @@ def run_action(args) -> None:
         )
         show(v.coverage())
     elif action == "backup":
-        v.backup(Path(ask("New bundle path")))
-        show("Bundle created", v.head)
-        show(v.coverage())
+        backup(v, external=args.keys is not None)
     elif action == "sync":
         target = remote()
         if args.mode == "push":
