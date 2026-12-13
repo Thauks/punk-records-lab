@@ -17,7 +17,7 @@ from .edit import Proposal, correction, permissions
 from .model import check, now, resolve, screen, uid
 from .obsidian import Workspace
 from .query import AmbiguousEvidence, Index, approve, trace
-from .vault import Conflict, Denied, Integrity, Vault, safe
+from .vault import Conflict, Denied, Integrity, Vault, digest, safe
 
 
 def show(*items) -> None:
@@ -97,11 +97,21 @@ def query(v: Vault, idx: Index, release: bool) -> None:
     if not pkt:
         show("Insufficient approved evidence within budget.")
         return
+    purpose = ask("Local purpose for this handoff (never sent)")
+    check(0 < len(purpose.strip()) <= 160)
+    show("Owner review only. Intended purpose", ascii(purpose))
     show("Effective UTC", pkt.effective, "Known UTC", pkt.known)
     show("Destination", ascii(dest), "Preview", pkt.data.decode())
-    confirm("Release these exact bytes to stdout")
+    show("SHA-256", digest(pkt.data))
+    show(
+        "Recipient identity unverified. Check the destination and scope before copying."
+    )
+    confirm("Approve this exact export to stdout")
     sys.stdout.buffer.write(approve(v, idx, pkt, q, budget, e, k, dest))
     sys.stdout.flush()
+    show(
+        "Export approved. No delivery performed or recipient authenticated by the engine."
+    )
     show("New receipt state. Refresh your protected owner backup.")
 
 
