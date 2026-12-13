@@ -79,6 +79,14 @@ unchanged history and time eligibility. A changed question, even a paraphrase,
 needs fresh review. Each answer includes one citation. No proof of the
 recipient's identity is inferred. You can decline a wrong match at any time.
 
+The skill requests one fact at a time. For short answers it asks for
+`max_bytes=256`. The bridge accepts 1–1024 bytes, default 1024, measured
+on the compact JSON evidence packet including the citation. Scope and MCP
+framing are extra. If the packet cannot fit, nothing is released. The bridge
+never clips evidence. Changing the budget breaks repeat eligibility.
+Hosts should pass only one representation to the model. The compact text
+fallback duplicates the structured result for clients that require text.
+
 ### Remember this for next time
 
 Say “Remember that Atlas needs a heading review.” In the private terminal

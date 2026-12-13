@@ -24,6 +24,11 @@ Imagine Team Blue usually meets on Tuesday. On June 4, you learn the meeting mov
 
 That third answer is why Punk Records keeps two dates. **When something became true** can differ from **when you learned it**. Corrections preserve both.
 
+With the [companion skill](skills/punk-records/SKILL.md), “Continue Atlas”
+starts with the project's status. Punk Records ranks eligible matches locally.
+You review the source. The assistant gets one approved fact with its citation
+and scope. Ask for the reasoning separately if you need it.
+
 For a [manual handoff](docs/owner-guide.md#manual-handoff), give the intended assistant
 the approved evidence and a separate statement of what it covers.
 

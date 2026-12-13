@@ -42,6 +42,7 @@ class Recall(Strict):
     subject: Label
     question: Label
     predicate: Name | None = None
+    max_bytes: Annotated[int, Field(ge=1, le=ANSWER_BYTES)] = ANSWER_BYTES
     effective: Time | None = None
     known: Time | None = None
 
@@ -92,7 +93,11 @@ class Session:
             check(self.timer() < last.deadline)
             record = last.packet.refs[0][1]
             self.index.revalidate(
-                self.vault, last.packet, "#" + record, ANSWER_BYTES, self.destination
+                self.vault,
+                last.packet,
+                "#" + record,
+                last.request.max_bytes,
+                self.destination,
             )
         return last
 
@@ -148,7 +153,7 @@ class Session:
                 raise Denied
         record = choices[choice - 1][0]
         q = "#" + record
-        packet = idx.packet(q, ANSWER_BYTES)
+        packet = idx.packet(q, request.max_bytes)
         if not packet:
             raise Denied
         result = self.response(request, packet)
@@ -175,7 +180,7 @@ class Session:
             idx,
             packet,
             q,
-            ANSWER_BYTES,
+            request.max_bytes,
             request.effective,
             request.known,
             self.destination,

@@ -455,3 +455,29 @@ def test_field_inference_requires_whole_question(owner):
             Recall(subject="Blue", question="Which day is our weekly sync in Paris?")
     finally:
         s.close()
+
+
+def test_evidence_budget(owner):
+    from punk_records.query import encode
+
+    prompts = []
+    session = Session(
+        owner, "assistant-demo", lambda p: prompts.append(p) or "repeat", at
+    )
+    try:
+        for invalid in (0, 1025, True, "256"):
+            with pytest.raises(ValueError):
+                request(max_bytes=invalid)
+        exact = len(encode({"evidence": [{"text": "Thursday", "cite": "x" * 36}]}))
+        small = request(max_bytes=exact)
+        answer = session.recall(small)
+        assert session.recall(small) == answer
+        assert len(encode({"evidence": answer["evidence"]})) == exact
+        assert len(prompts) == 1
+        with pytest.raises(Denied):
+            session.recall(request(max_bytes=exact - 1))
+        assert len(prompts) == 1
+        assert session.recall(request())["evidence"][0]["text"] == "Thursday"
+        assert len(prompts) == 2
+    finally:
+        session.close()
