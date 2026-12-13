@@ -197,6 +197,9 @@ def execute(args) -> None:
         raise ValueError
     path, state = args.vault, args.owner
     action = args.action
+    reader_actions = {"verify", "search", "session", "history", "trace"}
+    if args.read_only and action not in reader_actions:
+        raise Denied
     if action == "init":
         v = Vault.create(path, state)
         show("Initialized. Protect and back up the separate owner directory.", v.head)
@@ -207,11 +210,13 @@ def execute(args) -> None:
         show(v.coverage())
         return
     try:
-        v = Vault(path, state).open()
+        v = Vault(path, state, read_only=args.read_only).open()
     except FileNotFoundError:
         raise
     except Exception as exc:
         raise Integrity from exc
+    if v.read_only and action not in reader_actions:
+        raise Denied
     if action == "rotate":
         new_path, new_state = (
             Path(ask("New vault path")),
@@ -302,6 +307,11 @@ def execute(args) -> None:
 
 def parser():
     p = argparse.ArgumentParser(prog="punk-records")
+    p.add_argument(
+        "--read-only",
+        action="store_true",
+        help="Local inspection without a signing key",
+    )
     p.add_argument("--vault", type=Path, help="Bare encrypted Git directory")
     p.add_argument(
         "--owner", type=Path, help="Separate private key and checkpoint directory"

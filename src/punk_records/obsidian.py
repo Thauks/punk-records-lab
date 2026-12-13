@@ -29,6 +29,7 @@ def render(alias: str, body: str, previous: str | None) -> bytes:
 
 class Workspace:
     def __init__(self, v: Vault, path: Path):
+        v.require_writer()
         self.v = v
         self.root = safe(path)
         separate(self.root, v.path, v.state)

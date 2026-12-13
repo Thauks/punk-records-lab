@@ -41,3 +41,35 @@ attach a real vault, key, terminal transcript or decrypted record.
   known-good pair to an isolated directory. Compare checkpoints and policy with
   an independent record. On key compromise establish a new trust root from
   independently verified data and retire the old remote. No automatic rollback.
+
+## Signer-free inspection
+
+Use an isolated encrypted device or OS account. Have the owner provision a
+private directory (0700) with matching protected copies (0600) of only
+`identity`, `allowed` and `anchor`. Keep the signing secret off this account.
+Use an engine-created local vault at precisely that independently confirmed
+checkpoint. Run `punk-records --read-only --vault data.git --owner reader verify`.
+Replace verify with search, session or history. A lock file may be created.
+Trace also requires matching encrypted receipts. Missing signing custody
+automatically selects inspection mode. Keep the complete writer backup offline.
+
+| Capability | Required local material |
+| --- | --- |
+| Verify signatures | Pinned signer list and trusted checkpoint |
+| Verify records and search | Above plus age identity |
+| Trace | Reader material plus corresponding encrypted receipt |
+| Commit, change grants or rotate | Full writer profile |
+| Backup, restore, sync or export in this CLI | Writer profile by policy |
+
+The reader can see all decrypted records. The flag constrains application
+operations only. It cannot isolate files already accessible to the same OS
+account. Keep a separate writer profile for intentional changes.
+
+### Independent drill still required
+
+Have another operator restore a synthetic backup on a second device. Compare
+the independent checkpoint and test a recent citation. Then provision the
+signer-free reader and verify that search works while mutation is denied.
+Record only software versions and outcomes. Test loss of signing custody
+separately from loss of the decryption identity. Rehearsal on one host cannot
+complete this gate.
