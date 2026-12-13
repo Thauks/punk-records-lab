@@ -143,12 +143,15 @@ class Vault:
         v.append([], ZERO, initial=True)
         return v
 
-    def __init__(self, path: Path, state: Path):
+    def __init__(self, path: Path, state: Path, *, read_only: bool = False):
         self.path, self.state = private(safe(path)), private(safe(state))
         check(not any(p.is_symlink() for p in self.path.rglob("*")))
         separate(self.path, self.state)
         self.identity = private(self.state / "identity")
-        self.sign = private(self.state / "sign")
+        self.sign = safe(self.state / "sign")
+        self.read_only = read_only or not self.sign.exists()
+        if not self.read_only:
+            private(self.sign)
         self.allowed = private(self.state / "allowed")
         self.anchor = private(self.state / "anchor")
         self.vault, self.recipient, self.pin, self.checkpoint = loads(
@@ -231,7 +234,13 @@ class Vault:
         check(len(plain) <= LIMIT)
         return plain
 
+    def require_writer(self) -> None:
+        if self.read_only:
+            raise Denied
+        private(self.sign)
+
     def save(self, head: str) -> None:
+        self.require_writer()
         atomic(
             self.anchor,
             json.dumps([self.vault, self.recipient, self.pin, head]).encode(),
@@ -239,6 +248,7 @@ class Vault:
         self.head = self.checkpoint = head
 
     def append(self, rows: list[Record], base: str, *, initial: bool = False) -> str:
+        self.require_writer()
         with self.locked():
             if initial:
                 check(self.checkpoint == base == ZERO and not rows)
@@ -339,6 +349,8 @@ class Vault:
             self.checkpoint = loads(self.anchor.read_bytes())[-1]
             self.git("fsck", "--strict", "--no-reflogs", head)
             self.rows, self.files, self.revisions = self.read(head)
+            if self.read_only and self.checkpoint != head:
+                raise Conflict
             self.head = head
             if self.checkpoint != head:
                 self.save(head)
@@ -373,6 +385,7 @@ class Vault:
         return f"Receipts match local backup checkpoint {head} ({count}). Verify the independent copy."
 
     def backup(self, target: Path) -> None:
+        self.require_writer()
         target = safe(target)
         separate(self.path, self.state, target)
         check(not target.exists())
@@ -387,6 +400,7 @@ class Vault:
             )
 
     def fetch(self, remote: str, *, fresh: bool = False) -> None:
+        self.require_writer()
         with self.locked():
             if fresh:
                 check(self.head == ZERO)
@@ -409,6 +423,7 @@ class Vault:
             self.rows, self.files, self.revisions = rows, files, revisions
 
     def push(self, remote: str) -> None:
+        self.require_writer()
         with self.locked():
             self.guard(self.head)
             self.git("push", "--", remote, MAIN + ":" + MAIN)
