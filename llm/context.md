@@ -17,3 +17,7 @@ On a new checkout run the regression drill in tests/test_journey.py.
 The review marker is local to the bare directory. Fresh restores need
 reconciliation. The signer-free profile is restricted to inspection.
 See docs/owner-guide.md for scope, receipt coverage and recovery semantics.
+
+Inbox review persists a unique unchanged rename in its encrypted mapping.
+After review the old filename can be reused for a new draft. Ambiguous moves
+leave the previous mapping intact.
