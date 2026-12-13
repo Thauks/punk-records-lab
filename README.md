@@ -2,16 +2,18 @@
 
 **Keep your memory when you switch AI assistants.**
 
-Punk Records stores facts and notes in an encrypted Git vault you control. Ask a question locally, check the evidence, then choose exactly what an assistant gets to see. The whole thing works offline, even if you never connect an AI.
+Punk Records stores facts and notes in an encrypted Git vault you control. Ask a question locally, check the evidence, then choose exactly what an assistant gets to see. The core runs offline. Connecting an assistant is optional.
 
-[Run the demo](#run-the-demo) · [Try your own vault](docs/owner-guide.md) · [README for AI](README.ai.md) · [Security](SECURITY.md)
+[Run the demo](#run-the-demo) · [Try a fictional vault](docs/owner-guide.md) · [README for AI](README.ai.md) · [Security](SECURITY.md)
 
 > **Development build · Synthetic preview**
-> Use fictional data for now. The engine has yet to undergo independent security review. The default owner directory contains unencrypted private keys. You can [provide keys separately](docs/owner-guide.md#choose-key-custody). Keep the vault and owner files outside assistant workspaces and synced folders. See the [pilot results and remaining checks](docs/test.md#two-teams-one-answer--synthetic-pilot).
+> **Use fictional data only.** Independent security and recovery checks remain
+> [open](docs/test.md#two-teams-one-answer--synthetic-pilot). Keep the vault,
+> owner state and keys outside assistant workspaces and synced folders.
 
 ## What day do we meet?
 
-Imagine you usually meet on Tuesday. On June 4, you learn the meeting moved to Thursday, effective June 1. The reason is private.
+Imagine Team Blue usually meets on Tuesday. On June 4, you learn the meeting moved to Thursday, effective June 1. The reason is private.
 
 | You ask | Punk Records answers |
 | --- | --- |
@@ -22,13 +24,19 @@ Imagine you usually meet on Tuesday. On June 4, you learn the meeting moved to T
 
 That third answer is why Punk Records keeps two dates. **When something became true** can differ from **when you learned it**. Corrections preserve both.
 
-For a scheduling assistant, the entire approved answer can be this small.
+For a [manual handoff](docs/owner-guide.md#manual-handoff), give the intended assistant
+the approved evidence and a separate statement of what it covers.
+
+> Assistant A, use this packet only for Team Blue’s meeting day on June 2, 2026
+> at noon UTC, using what we knew on June 5, 2026 at noon UTC.
 
 ```json
 {"evidence":[{"text":"Thursday","cite":"98204d8a-6a33-4e7c-9e65-f173f9cd1202"}]}
 ```
 
-You can trace that citation back to a source and signed revision on your machine. The assistant gets the day and a reference. The reason stays in your vault.
+The day alone could fit several teams. The statement tells the assistant
+which question it may answer. You can trace a real citation to its source
+and signed revision locally. The private reason stays in the vault.
 
 ## Run the demo
 
@@ -43,7 +51,7 @@ python -m pip install -c requirements-dev.txt .
 punk-records demo
 ```
 
-The demo creates a temporary vault and disposable keys. It walks through the meeting change, reviews a Friday correction from a Markdown note, then restores the encrypted backup and checks the original citations. It cleans up when it exits. No API key, server or Obsidian installation required.
+The [demo](examples/synthetic-vault/README.md) creates a temporary vault and disposable keys. It walks through the meeting change, reviews a Friday correction from a Markdown note, then restores the encrypted backup and checks the original citations. It cleans up when it exits. No API key, server or Obsidian installation required.
 
 Look for this last line.
 
@@ -53,13 +61,32 @@ Restore verified. All 19 records and three answers match.
 
 ## Ask in conversation
 
-With the optional [local bridge and skill](docs/conversation.md), ask “When
-does Blue meet?” Review the first answer privately. The assistant can cite
-the approved day without getting the calendar or a key. “Move it to Friday”
-opens a separate review. The new fact starts private. You can separately make it available for review next session without looking up a record ID.
+With the optional [MCP bridge and skill](docs/conversation.md), ask “When
+does Blue meet?” The owner reviews the source and answer in a private
+terminal. The bridge sends the approved scope and cited value together.
+You can allow one release or reuse the same answer for an identical request
+for up to two minutes while permissions and time eligibility stay unchanged.
 
-Try the disposable walkthrough first. This preview needs a trusted tool-only
-host. Keep using manual packets if your assistant has access to your files.
+“Move it to Friday” proposes a correction. You decide in the terminal.
+
+- `save` keeps the change private.
+- `save-review` saves privately, then asks whether this recipient may request
+  the value later. Only `allow` grants that permission. A future release still
+  needs review.
+
+[Try the disposable walkthrough](docs/conversation.md#try-it-without-configuring-an-assistant)
+without a model. Connect only a trusted host that isolates the model from
+your files, shell and terminal. Otherwise use manual handoffs from a separate
+owner environment.
+
+## Who holds the keys?
+
+You do. By default, the owner directory holds two unencrypted private files.
+With [`--keys`](docs/owner-guide.md#choose-key-custody), you provide a separate
+private directory. You handle unlocking and cleanup. Supply the age identity
+alone for read-only inspection or include the SSH signing key for writing.
+The engine needs readable files during use. Keep keys and their paths out
+of chat and assistant settings.
 
 ## Where to go next
 
