@@ -102,3 +102,26 @@ def test_contemporaneous_retroactive_source():
     rows = validate([source, claim])
     assert not resolve(rows, at("06-01"), at("06-02"))
     assert resolve(rows, at("06-01"), at())
+
+
+def test_persisted_schema_contract():
+    import fastjsonschema
+
+    validate_json = fastjsonschema.compile(
+        json.loads(Path("schemas/record.json").read_text()), use_default=False
+    )
+    record = fact(70, "東京\nCafé", kind="note").model_dump(mode="json")
+    record.pop("id")
+    record.pop("schema_version")
+    created = Record.model_validate_json(json.dumps(record))
+    data = created.model_dump(mode="json")
+    assert validate_json(data) == data
+    assert Record.parse(json.dumps(data)) == created
+    for obj in [
+        {k: v for k, v in data.items() if k != missing}
+        for missing in ("id", "schema_version")
+    ] + [data | {"recorded_at": "2026-05-01T08:00:00"}]:
+        with pytest.raises(fastjsonschema.JsonSchemaException):
+            validate_json(obj)
+        with pytest.raises(ValueError):
+            Record.parse(json.dumps(obj))
