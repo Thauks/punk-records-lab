@@ -2,7 +2,7 @@
 
 **Engineering brief 0.4 · proposed MVP · single owner, one active writer**
 
-Start here. Build in the order specified in [implementation.md](implementation.md). Use [test.md](test.md) as the release contract. These documents describe intended behavior. No security or performance result is claimed.
+This brief describes the goals. See [architecture](architecture.md) for current behavior and [evaluation](test.md) for the acceptance criteria and measured limits.
 
 ## The problem to prove
 
@@ -61,7 +61,7 @@ For example, a local calculation may release a spending ratio while withholding 
 - Malware, a compromised unlocked account, screenshots, swap, backups and an agent with unrestricted local access can defeat these boundaries. Keep the approval UI and vault outside the model's execution environment.
 - Removal from the active view cannot erase copies from prior clones or backups. Exclude material requiring guaranteed erasure from this design. Rotating keys protects future versions only.
 - An in-memory index trades startup time and RAM for fewer persistent plaintext copies. Explicitly measure cold startup and warm queries. Ship a session that reuses the index, then optimize based on measurements.
-- Begin with simple typed links, full-text ranking, a reviewed export and a stateless skill. Add vectors, graph traversal, a plugin or a read-only MCP adapter only after a measured gap. Keep one query and policy implementation across interfaces.
+- Begin with simple typed links, full-text ranking, a reviewed export and a stateless skill. Add vectors, graph traversal or a plugin only after a measured gap. Keep one query and policy implementation across interfaces.
 
 ## Evidence and references
 
