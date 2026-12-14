@@ -38,6 +38,20 @@ def preview(text: str) -> str:
     return ascii(text[:160]) + (" [truncated]" if len(text) > 160 else "")
 
 
+def pick_source(review: Review, title: str, labels: list[str]) -> int:
+    """Return only an unambiguous owner selection. A single item still needs review."""
+    if len(labels) == 1:
+        return 0
+    options = {str(i): label for i, label in enumerate(labels, 1)}
+    lines = "\n".join(f"{i}. {label}" for i, label in options.items())
+    selected = review(
+        Prompt(f"{title}\n{lines}\nSelect one number or cancel", *options)
+    )
+    if selected not in options or labels.count(options[selected]) != 1:
+        raise Denied
+    return int(selected) - 1
+
+
 class Recall(Strict):
     subject: Label
     question: Label
@@ -137,28 +151,15 @@ class Session:
             f"{source} · {preview(body)}" if sources.count(source) > 1 else source
             for source, (_, body) in zip(sources, choices, strict=True)
         ]
-        choice = 1
-        if len(choices) > 1:
-            options = "\n".join(f"{n}. {label}" for n, label in enumerate(labels, 1))
-            choice = int(
-                self.review(
-                    Prompt(
-                        f"{header}\nPrivate sources\n{options}\nSelect one number or cancel",
-                        *(str(i) for i in range(1, len(labels) + 1)),
-                    )
-                )
-            )
-            check(1 <= choice <= len(choices))
-            if labels.count(labels[choice - 1]) != 1:
-                raise Denied
-        record = choices[choice - 1][0]
+        choice = pick_source(self.review, f"{header}\nPrivate sources", labels)
+        record = choices[choice][0]
         q = "#" + record
         packet = idx.packet(q, request.max_bytes)
         if not packet:
             raise Denied
         result = self.response(request, packet)
         prompt = (
-            f"{header}\nPrivate source {labels[choice - 1]}\n"
+            f"{header}\nPrivate source {labels[choice]}\n"
             f"Answer {result['evidence'][0]['text']!a}\n"
             f"Effective {packet.effective} · known {packet.known}\n"
             "Verify scope. Type once to send, details to inspect, "

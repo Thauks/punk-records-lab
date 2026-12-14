@@ -66,14 +66,22 @@ def test_default_session(tmp_path, monkeypatch, capsys):
     seen = []
     monkeypatch.setattr(cli, "ask", lambda _: "assistant-demo")
     monkeypatch.setattr(
-        bridge, "serve", lambda v, path, dest, review: seen.append((path, dest))
+        bridge,
+        "serve",
+        lambda v, path, dest, review, *, review_access: seen.append(
+            (path, dest, review_access)
+        ),
     )
     with pytest.raises(Denied):
         invoke("--lab", str(tmp_path), "assist")
     assert not seen
     (tmp_path / "link").mkdir(mode=0o700)
     invoke("--lab", str(tmp_path), "assist")
-    assert seen == [(tmp_path / "link/records.sock", "assistant-demo")]
+    invoke("--lab", str(tmp_path), "assist", "--review-access")
+    assert seen == [
+        (tmp_path / "link/records.sock", "assistant-demo", flag)
+        for flag in (False, True)
+    ]
     with pytest.raises(Denied):
         invoke("--vault", str(v.path), "--owner", str(v.state), "assist")
     assert not capsys.readouterr().out

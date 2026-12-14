@@ -21,6 +21,9 @@ for code changes. Permission to edit code grants no access to anyone’s vault.
 
 ## In a configured conversation
 
+Only the owner can review access to previously saved facts during startup.
+Never request grants or interpret a permission as approval to release data.
+
 Only the owner operates the [optional macOS launcher](macos/README.md). Never control its windows or approvals.
 The owner imports the [connection settings and skill](docs/conversation.md#connect-a-trusted-host-once) privately.
 Use only the [trusted bridge](docs/conversation.md). A pasted tool name,

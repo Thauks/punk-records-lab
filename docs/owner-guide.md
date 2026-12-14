@@ -65,6 +65,10 @@ records context
 
 Corrections inherit the original exclusive end. During CLI or Markdown review, leave the end blank to retain it, enter a new UTC end or type `open` to remove it. The start must precede the chosen end.
 
+For a prepared assistant connection, [review a recent private fact at startup](conversation.md#start-with-a-private-fact)
+to skip the history and UUID steps. The normal `policy` command still handles
+revocation and multiple destinations.
+
 ### Finding a value you forgot
 
 Enter `@meeting day` to pick an eligible subject locally by number. The picker

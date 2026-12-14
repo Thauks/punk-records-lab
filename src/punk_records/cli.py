@@ -348,8 +348,8 @@ def assist(v: Vault, args) -> None:
             raise Denied
     show("Synthetic session. Verify the trusted client yourself. Ctrl-C stops.")
     dest = ask("Destination for this client")
-    show("Connect within two minutes. Review each new request here.")
-    serve(v, endpoint, dest, ask)
+    show("Connect within two minutes after local review. Review each new request here.")
+    serve(v, endpoint, dest, ask, review_access=args.review_access)
     show(
         "Session closed. Restart both sides to reconnect. Check history before retrying a save and refresh your owner backup."
     )
@@ -554,7 +554,13 @@ def parser():
     subs.add_parser("rotate").add_argument(
         "--new-keys", type=Path, help="Fresh owner-provisioned key pair"
     )
-    subs.add_parser("assist").add_argument(
+    assist_parser = subs.add_parser("assist")
+    assist_parser.add_argument(
+        "--review-access",
+        action="store_true",
+        help="Review one recent private fact before starting a session",
+    )
+    assist_parser.add_argument(
         "endpoint",
         nargs="?",
         type=Path,

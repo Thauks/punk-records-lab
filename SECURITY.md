@@ -102,6 +102,10 @@ client or untrusted plugin. If these conditions are missing, stay with manual
 packets. The socket permissions restrict other accounts. They cannot verify
 which process under your account connected. There is no recipient authentication.
 
+The optional startup picker is owner-only. Its access decision persists
+even after a connection failure. Review the actual recipient and value.
+Permission to request a value never suffices to send it.
+
 Use one private, unsynced directory and one fresh endpoint per client. Run
 the owner terminal independently. Verify the process, destination, consent
 and preview for each release. Treat all suggested labels and text as untrusted.

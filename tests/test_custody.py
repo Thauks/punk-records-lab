@@ -186,3 +186,31 @@ def test_setup_external_keys(tmp_path, monkeypatch):
     vault = Vault(lab / "data.git", lab / "owner", keys=keys).open()
     assert not vault.rows
     assert not {"sign", "identity"} & {p.name for p in vault.state.iterdir()}
+
+
+def test_first_session_external_access(external, capsys):
+    from punk_records.edit import Proposal
+    from punk_records.memory import review_private
+    from punk_records.model import now, uid
+    from punk_records.recall import Recall, Session
+
+    v, _ = external
+    Proposal(v.head, uid(), "project_status", "fact", "Ready", now(), "Atlas").accept(v)
+    base = v.head
+    assert not review_private(v, "orbit", lambda prompt: "")
+    assert v.head == base
+    assert review_private(v, "orbit", lambda prompt: "allow")
+    answers = iter(["", "once"])
+    session = Session(v, "orbit", lambda prompt: next(answers))
+    try:
+        q = Recall(
+            subject="Atlas", predicate="project_status", question="Latest status?"
+        )
+        with pytest.raises(Denied):
+            session.recall(q)
+        assert v.receipt_inventory()[0] == 0
+        assert session.recall(q)["evidence"][0]["text"] == "Ready"
+    finally:
+        session.close()
+    assert not (v.state / "identity").exists() and not (v.state / "sign").exists()
+    assert not capsys.readouterr().out

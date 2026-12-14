@@ -5,11 +5,12 @@ import socket
 import sys
 import time
 from collections.abc import Callable, Iterator
+from contextlib import closing
 from pathlib import Path
 
 from pydantic import TypeAdapter
 
-from .memory import Memory, propose
+from .memory import Memory, propose, review_private
 from .model import Name, check, loads
 from .query import encode
 from .recall import PickerFull, Recall, Review, Session
@@ -71,18 +72,22 @@ def serve(
     review: Review,
     *,
     wait: Wait | None = None,
+    review_access: bool = False,
 ) -> None:
     """Owner calls this from a private terminal with a restrictive umask."""
     endpoint = safe(endpoint)
     private(endpoint.parent)
     separate(*v.locations, endpoint)
     TypeAdapter(Name).validate_python(destination)
-    session = Session(v, destination, review)
+    check(destination != "obsidian")
+    v.require_review()
     try:
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as listener:
             listener.bind(os.fspath(endpoint))
             try:
                 endpoint.chmod(0o600)
+                if review_access and not review_private(v, destination, review):
+                    return
                 listener.listen(1)
                 listener.settimeout(120)
                 if wait:
@@ -90,7 +95,7 @@ def serve(
                 conn, _ = listener.accept()
             finally:
                 endpoint.unlink(missing_ok=True)
-        with conn:
+        with conn, closing(Session(v, destination, review)) as session:
             for line in requests(conn, wait):
                 try:
                     result = dispatch(session, line)
@@ -102,5 +107,3 @@ def serve(
                 conn.sendall(encode(result) + b"\n")
     except TimeoutError:
         return
-    finally:
-        session.close()

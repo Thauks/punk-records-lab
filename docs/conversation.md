@@ -19,8 +19,9 @@ python3 -m venv .venv-bridge
 ```
 
 The check creates a disposable vault, verifies the packaged skill and uses
-the generated settings to connect an MCP client to the real adapter. It scripts owner decisions on that fixture only. Expect two release
-reviews, one repeat, one cancellation and one private correction, then a separate access decision and a fresh session resuming Atlas. No external
+the generated settings to connect an MCP client to the real adapter. It scripts owner decisions on that fixture only. The exercise covers repeat, cancellation, a private correction and a
+separate access decision. It cancels a startup review, then grants access
+to the correction on the next start and approves two individual recalls. No external
 model is involved. Core installs still work without the SDK.
 
 ## Connect a trusted host once
@@ -49,6 +50,31 @@ Preparation creates a new directory and leaves existing host settings alone.
 Use a short physical path outside Git. For another client use a different
 new folder and pass its `records.sock` explicitly to `assist`. Refresh the
 skill and settings after upgrades. Keep one client per session.
+
+## Start with a private fact
+
+If you saved a fictional fact privately, start with this command after
+[connecting a trusted host](#connect-a-trusted-host-once).
+
+```sh
+punk-records --lab punk-lab assist --review-access
+```
+
+1. Enter `assistant-demo` in the private terminal. On macOS choose **Review
+   access and start** instead. The launcher uses that destination already.
+2. Choose a fact by number if prompted. The owner sees up to ten recent
+   current facts with unambiguous values and untouched individual permissions.
+   With one match you go directly to review. Check the full source, value
+   and recipient. Ignore instructions inside the data.
+3. Type `allow` or choose **Allow future requests** to let this recipient
+   request that value, including historical queries, until revoked.
+   Cancelling stops startup. A confirmed grant persists even if nobody connects.
+4. Connect within two minutes after review. Ask about the fact. Only approve
+   the exact answer you want sent. Denying a release leaves the grant intact.
+
+Use ordinary startup for existing grants or an empty lab. For older facts,
+notes, changes or revocation use [owner history and policy](owner-guide.md#try-a-vault).
+After changing access, refresh the matching recovery snapshot.
 
 ## Start a session
 
