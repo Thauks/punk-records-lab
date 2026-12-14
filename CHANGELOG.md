@@ -1,5 +1,7 @@
 # Unreleased
 
+- Review one previously private fact when starting an assistant session on macOS or the CLI.
+
 - Rank eligible facts locally by subject and question. Let the skill request one cited fact within a byte budget.
 
 - Add an optional local macOS setup and session launcher with native owner review.

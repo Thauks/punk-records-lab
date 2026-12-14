@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import threading
 from pathlib import Path
 
 from mcp import ClientSession, StdioServerParameters
@@ -35,6 +36,13 @@ async def exercise(endpoint: Path, *, resume: bool = False) -> None:
 
         atlas = {"subject": "Atlas", "predicate": "project_status"}
         if resume:
+            corrected = await call(
+                "punk_recall",
+                subject="Blue",
+                predicate="meeting_day",
+                question="When do we meet?",
+            )
+            assert corrected["evidence"][0]["text"] == "Friday"
             answer = await call(
                 "punk_recall", **atlas, question="Where did Atlas leave off?"
             )
@@ -86,15 +94,25 @@ async def session(
         prompts.append(prompt)
         return next(answers)
 
+    ready = threading.Event()
     task = asyncio.create_task(
-        asyncio.to_thread(serve, v, endpoint, "assistant-demo", scripted_review)
+        asyncio.to_thread(
+            serve,
+            v,
+            endpoint,
+            "assistant-demo",
+            scripted_review,
+            review_access=resume,
+            wait=lambda *_: ready.set(),
+        )
     )
     for _ in range(200):
         if task.done():
             await task
-        if endpoint.exists():
+        if ready.is_set():
             break
         await asyncio.sleep(0.01)
+    assert ready.is_set()
     await exercise(endpoint, resume=resume)
     await task
     assert len(prompts) == len(decisions) and not endpoint.exists()
@@ -132,9 +150,12 @@ async def main():
             r.value == "Friday" and r.assertion == "import"
             for r in restored.rows.values()
         )
-        await session(restored, endpoint, ["once"], resume=True)
+        before = restored.head
+        serve(restored, endpoint, "assistant-demo", lambda _: "", review_access=True)
+        assert restored.head == before and not endpoint.exists()
+        await session(restored, endpoint, ["allow", "once", "once"], resume=True)
         print(
-            "MCP passed. Private correction, separate access decision and reviewed project recall in a fresh session."
+            "MCP passed. Private correction, startup access review and two approved recalls in a fresh session."
         )
 
 

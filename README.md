@@ -92,6 +92,10 @@ terminal or the optional macOS launcher. The bridge sends the approved scope and
 You can allow one release or reuse the same answer for an identical request
 for up to two minutes while permissions and time eligibility stay unchanged.
 
+Already saved a fact privately? Use `punk-records --lab punk-lab assist --review-access`
+or **Review access and start** on macOS. [Choose a recent fact](docs/conversation.md#start-with-a-private-fact)
+and review access during the same unlock. No record ID is needed.
+
 “Move it to Friday” proposes a correction. You decide locally.
 
 - `save` keeps the change private.
