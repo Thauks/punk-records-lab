@@ -21,6 +21,7 @@ ACTIONS = {
     "details": "Inspect JSON",
     "save": "Save privately",
     "save-review": "Save then review access",
+    "close": "Close",
     "allow": "Allow future requests",
 }
 
@@ -162,7 +163,7 @@ def prepare(root: Path):
     ui.NSWorkspace.sharedWorkspace().openFile_(str(folder))
 
 
-def session(root: Path):
+def session(root: Path, *, review_access: bool):
     endpoint = root / "link/records.sock"
     private(safe(endpoint.parent))
     state = root / "owner"
@@ -187,10 +188,14 @@ def session(root: Path):
     label.setFrame_(((14, 8), (330, 52)))
     status.contentView().addSubview_(label)
     status.center()
-    status.makeKeyAndOrderFront_(None)
+    started = False
     app = ui.NSApplication.sharedApplication()
 
     def wait(sock, deadline):
+        nonlocal started
+        if not started:
+            status.makeKeyAndOrderFront_(None)
+            started = True
         while status.isVisible() and time.monotonic() < deadline:
             event = app.nextEventMatchingMask_untilDate_inMode_dequeue_(
                 ui.NSEventMaskAny,
@@ -205,7 +210,14 @@ def session(root: Path):
         raise TimeoutError
 
     try:
-        serve(vault, endpoint, "assistant-demo", review, wait=wait)
+        serve(
+            vault,
+            endpoint,
+            "assistant-demo",
+            review,
+            wait=wait,
+            review_access=review_access,
+        )
     finally:
         status.close()
 
@@ -241,7 +253,7 @@ def main():
     while True:
         ready = (root / "link").is_dir()
         buttons = (
-            ["Quit", "Reveal files", "Start session"]
+            ["Quit", "Reveal files", "Start session", "Review access and start"]
             if ready
             else ["Quit", "Prepare connection"]
         )
@@ -255,7 +267,7 @@ def main():
         if action == 1:
             prepare(root)
         else:
-            session(root)
+            session(root, review_access=action == 3)
             dialog(
                 "Session closed",
                 "Reconnect both sides for a fresh session. Check history before retrying any save. Refresh the owner backup after changes and releases.",

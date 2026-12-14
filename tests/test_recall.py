@@ -481,3 +481,87 @@ def test_evidence_budget(owner):
         assert len(prompts) == 2
     finally:
         session.close()
+
+
+def test_private_picker_grants_only_the_selected_fact(owner):
+    from punk_records.edit import Proposal, permissions
+    from punk_records.memory import review_private
+    from punk_records.query import Policy
+
+    def add(i, value, time):
+        return Proposal(
+            owner.head, ident(i), "decision", "fact", value, at(), "Synthetic source"
+        ).accept(owner, lambda: at(time))
+
+    old = add(101, "old", "06-06")
+    recent = add(102, "recent", "06-07")
+    revoked = add(103, "revoked", "06-08")
+    owner.append([permissions(owner, revoked, [], lambda: at("06-09"))], owner.head)
+    add(104, "ambiguous a", "06-10")
+    add(104, "ambiguous b", "06-11")
+    prompts = []
+
+    def choose(prompt):
+        prompts.append(prompt)
+        return "2" if len(prompts) == 1 else "allow"
+
+    assert review_private(owner, "orbit", choose, lambda: at("06-12"))
+    assert prompts[0].choices == ("1", "2")
+    assert "1. decision · 'recent'" in prompts[0]
+    assert "revoked" not in prompts[0] and "ambiguous" not in prompts[0]
+    assert all(x in prompts[1] for x in ("Synthetic source", "orbit", "'old'", old))
+    policy = Policy(owner.rows)
+    assert policy.grant(owner.rows[old], "orbit")
+    assert not policy.grant(owner.rows[recent], "orbit")
+    assert not policy.grant(owner.rows[old], "other")
+    assert policy.grant(owner.rows[ident(9)], "budget-demo").transform == "ratio"
+    assert owner.receipt_inventory()[0] == 0
+
+
+def test_startup_review_fails_closed(owner):
+    from punk_records.edit import Proposal
+    from punk_records.memory import review_private
+
+    assert not review_private(owner, "orbit", lambda p: "allow", at)
+    Proposal(
+        owner.head,
+        ident(101),
+        "decision",
+        "fact",
+        "Synthetic",
+        at(),
+        "Journal",
+        valid_until=at("06-08"),
+    ).accept(owner, lambda: at("06-06"))
+    base = owner.head
+    assert not review_private(owner, "orbit", lambda p: "yes", lambda: at("06-07"))
+    times = iter([at("06-07"), at("06-08")])
+    with pytest.raises(ValueError):
+        review_private(owner, "orbit", lambda p: "allow", lambda: next(times))
+    assert owner.head == base
+
+    def stale(prompt):
+        owner.append(
+            [policy(21, stamp=at("06-07")).model_copy(update={"id": ident(777)})],
+            owner.head,
+        )
+        return "allow"
+
+    with pytest.raises(Conflict):
+        review_private(owner, "orbit", stale, lambda: at("06-07"))
+
+
+def test_startup_picker_rejects_indistinguishable_facts(owner):
+    from punk_records.edit import Proposal
+    from punk_records.memory import review_private
+
+    for i in (101, 102):
+        Proposal(
+            owner.head, ident(i), "decision", "fact", "Same", at(), "Source"
+        ).accept(owner, lambda: at("06-06"))
+    base = owner.head
+    for choice in ("", "1", "0", "allow"):
+        assert not review_private(
+            owner, "orbit", lambda _, answer=choice: answer, lambda: at("06-07")
+        )
+    assert owner.head == base

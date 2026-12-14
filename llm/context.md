@@ -6,7 +6,8 @@ and [the owner guide](../docs/owner-guide.md). Use disposable fixtures only.
 - `model` validates records and resolves both clocks. `vault` verifies the
   signed chain, checkpoint, owner profile and local review marker.
 - `edit` owns proposals. CLI, Markdown and conversational changes share
-  this path. New facts start private. Granting eligibility is separate.
+  this path. The [startup picker](../docs/conversation.md#start-with-a-private-fact)
+  reuses the owner grant review. New facts start private. Granting eligibility is separate.
 - `query.Index` projects eligible values in memory. Conversational
   recall filters labels and ranks by BM25 before private owner selection.
   The evidence budget includes the citation. Preview approval and

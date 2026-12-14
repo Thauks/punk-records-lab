@@ -49,7 +49,12 @@ before preparing a fresh connection. Update the host settings and skill.
 
 ## Daily use
 
-Choose **Start session** and connect the trusted client within two minutes.
+For a previously saved private fact, choose **Review access and start**.
+[Check the exact value and recipient](../docs/conversation.md#start-with-a-private-fact)
+before allowing future requests. Cancelling stops startup. A permission
+persists until revoked. Each new answer still needs review.
+
+Otherwise choose **Start session** and connect the trusted client within two minutes.
 This unlocks a single local session using your existing OS account and
 available test keys. It adds no separate password check. Close the session
 window to stop. Restart the host adapter and explicitly start another session
